@@ -206,6 +206,7 @@
     <span class="n">tag</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">path</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">extraction_method</span><span class="p">:</span> <span class="n">OutputExtractionMethod</span> <span class="o">=</span> <span class="n">OutputExtractionMethod</span><span class="o">.</span><span class="n">SELECTION</span>
+    <span class="n">geometry_type</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Represents a single output feature to be produced in partitioned processing.</span>
 
@@ -219,6 +220,9 @@
 <span class="sd">        path: Path where the output dataset will be written.</span>
 <span class="sd">        extraction_method: How this output's per-partition slice is produced before</span>
 <span class="sd">            being appended to the final output. Only meaningful for vector outputs.</span>
+<span class="sd">        geometry_type: Geometry of the output (e.g. 'POINT') when it differs from the</span>
+<span class="sd">            input object's geometry. Used for the empty placeholder created when no</span>
+<span class="sd">            partition produced features. Defaults to the input object's geometry.</span>
 <span class="sd">    """</span>
 
 <div class="viewcode-block" id="OutputEntry.vector_output">
@@ -230,6 +234,7 @@
         <span class="n">tag</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="n">extraction_method</span><span class="p">:</span> <span class="n">OutputExtractionMethod</span> <span class="o">=</span> <span class="n">OutputExtractionMethod</span><span class="o">.</span><span class="n">SELECTION</span><span class="p">,</span>
+        <span class="n">geometry_type</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"OutputEntry"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Create a vector output entry."""</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
@@ -238,6 +243,7 @@
             <span class="n">tag</span><span class="o">=</span><span class="n">tag</span><span class="p">,</span>
             <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
             <span class="n">extraction_method</span><span class="o">=</span><span class="n">extraction_method</span><span class="p">,</span>
+            <span class="n">geometry_type</span><span class="o">=</span><span class="n">geometry_type</span><span class="p">,</span>
         <span class="p">)</span></div>
 </div>
 
@@ -272,7 +278,8 @@
     <span class="n">tag</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">path</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">data_type</span><span class="p">:</span> <span class="n">DataType</span>
-    <span class="n">extraction_method</span><span class="p">:</span> <span class="n">OutputExtractionMethod</span></div>
+    <span class="n">extraction_method</span><span class="p">:</span> <span class="n">OutputExtractionMethod</span>
+    <span class="n">geometry_type</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span></div>
 
 
 
