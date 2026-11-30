@@ -23,6 +23,7 @@ def main(
     removes all ramps from the roads,
     Not implemented yet but will restore connections between roads that get lost because of ramp removal when the connection isnt symbolized through a point
     """
+    environment_setup.main()
     wfm = WorkFileManager(config=ramp_config.wfm_config)
     files = create_wfm_gdbs(wfm=wfm)
     input_fc = ramp_config.input_roads
@@ -45,7 +46,7 @@ def main(
     give_points_ramp_id(files=files)
     all_ramp_oids_per_rampid, all_ramp_oids_per_rampid_extended_length_threshold = (
         remove_points_without_ramp_connection(
-            files=files, max_path_length=1500, max_steps=5
+            files=files, max_path_length=1500, max_steps=10
         )  # tester med 1500 og max steps 5 siden vi nå bare beholder motorveier
     )
     add_subsets_values(files=files, all_ramp_oids_per_rampid=all_ramp_oids_per_rampid)
@@ -470,7 +471,7 @@ def make_potential_points(files: dict):
         lines_fc=files["relevant_roads_dissolved"],
         points_fc=files["potential_points"],
     )
-    keep_only_motorway_points(files=files)
+    # keep_only_motorway_points(files=files)
 
 
 def keep_only_motorway_points(files: dict):
@@ -1200,7 +1201,8 @@ def give_points_score(files: dict):
 @timing_decorator
 def give_points_ramp_id(files: dict):
     """
-    Give points a field with objid that doesnt change
+    Give points a numeric id (stored as text) derived from their coordinates,
+    so it is unique across partitions and does not change when the OBJECTID does.
     """
     field_name = "ramp_id"
     arcpy.management.AddField(
@@ -1209,12 +1211,27 @@ def give_points_ramp_id(files: dict):
         field_type="TEXT",
     )
 
-    arcpy.management.CalculateField(
-        in_table=files["potential_points"],
-        field=field_name,
-        expression="!OBJECTID!",
-        expression_type="PYTHON3",
-    )
+    with arcpy.da.UpdateCursor(
+        files["potential_points"], ["SHAPE@XY", field_name]
+    ) as u_cur:
+        for (x, y), _ in u_cur:
+            u_cur.updateRow([(x, y), str(coordinate_ramp_id(x=x, y=y))])
+
+
+# Centimetre resolution; y has at most 10 digits in a metre-based CRS (below 1e8 m),
+# so x * Y_MULTIPLIER + y cannot overlap between different points.
+RAMP_ID_UNITS_PER_METER = 100
+RAMP_ID_Y_MULTIPLIER = 10**10
+
+
+def coordinate_ramp_id(x: float, y: float) -> int:
+    """
+    Numeric id built from the point coordinates (rounded to centimetres),
+    identical for the same location in every partition.
+    """
+    x_cm = round(x * RAMP_ID_UNITS_PER_METER)
+    y_cm = round(y * RAMP_ID_UNITS_PER_METER)
+    return x_cm * RAMP_ID_Y_MULTIPLIER + y_cm
 
 
 def give_roads_ramp_id(files: dict):
@@ -3277,6 +3294,7 @@ def main_part_2(input_roads_fc: str, input_points_fc: str, output_points_fc: str
     Removes points if they are subsets of another surviving point
     Removes points where there is a short connection between the roads the point is on
     """
+    environment_setup.main()
     if arcpy.Exists(output_points_fc):
         arcpy.management.Delete(output_points_fc)
 
@@ -3508,16 +3526,18 @@ def find_surviving_potential_points(files: dict, input_points: str):
     # Read roads into memory grouped by OID
     road_m = {}
     road_rid = {}
+    road_motorvegtype = {}
     road_geom = {}
     in_fc = files["exploded_roads_dissolved"]
-    fields = ["OID@", "medium", "ramp_id", "SHAPE@"]
+    fields = ["OID@", "medium", "ramp_id", "motorvegtype", "SHAPE@"]
     with arcpy.da.SearchCursor(in_fc, fields) as s_cur:
-        for oid, med, rid, geom in s_cur:
+        for oid, med, rid, motorvegtype, geom in s_cur:
             # skip null ramp_id
             if rid is None:
                 continue
             road_m[oid] = med
             road_rid[oid] = str(rid)
+            road_motorvegtype[oid] = motorvegtype
             road_geom[oid] = geom
 
     # invert to ramp_id -> list of oids
@@ -3547,6 +3567,11 @@ def find_surviving_potential_points(files: dict, input_points: str):
                 gj = road_geom.get(oid_j)
                 if gj is None or mj is None:
                     continue
+                if not (
+                    road_motorvegtype.get(oid_i) in {"Motorveg", "Motortrafikkveg"}
+                    or road_motorvegtype.get(oid_j) in {"Motorveg", "Motortrafikkveg"}
+                ):
+                    continue
                 # require different medium
                 if mi == mj:
                     continue
@@ -3558,7 +3583,16 @@ def find_surviving_potential_points(files: dict, input_points: str):
                     inter = None
 
                 if not inter:
-                    continue
+                    try:
+                        overlap = gi.intersect(gj, 2)
+                    except Exception:
+                        overlap = None
+                    if overlap and overlap.length > 0:
+                        inter = overlap.positionAlongLine(
+                            0.5, True
+                        )  # PointGeometry at the midpoint
+                    if inter is None:
+                        continue
 
                 # get endpoints to exclude
                 # ep_i = _endpoints(gi)
