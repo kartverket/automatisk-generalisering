@@ -499,11 +499,11 @@ def is_job_running(batch_api, job_name: str) -> bool:
     return True
 
 
-def delete_s3_data_if_other_orchestrator_finished(batch_api) -> None:
+def delete_and_download_s3_data_if_other_orchestrator_finished(batch_api) -> None:
     """
     Deletes the downloaded data from /data unless the other orchestrator still uses it.
     """
-    """
+
     other_job_name = os.environ.get("OTHER_ORCHESTRATOR_JOB_NAME")
     if not other_job_name:
         logger.warning(
@@ -518,7 +518,6 @@ def delete_s3_data_if_other_orchestrator_finished(batch_api) -> None:
             DATA_ROOT,
         )
         return
-    """
 
     for folder in S3_DATA_FOLDERS:
         folder_path = DATA_ROOT / folder
@@ -527,6 +526,8 @@ def delete_s3_data_if_other_orchestrator_finished(batch_api) -> None:
             shutil.rmtree(folder_path)
 
     logger.info("Data in %s deleted", DATA_ROOT)
+
+    download_s3_data_if_data_is_empty()
 
 
 def main():
@@ -540,14 +541,12 @@ def main():
 
     batch_api = client.BatchV1Api()
 
-    delete_s3_data_if_other_orchestrator_finished(batch_api)
-    download_s3_data_if_data_is_empty()
+    delete_and_download_s3_data_if_other_orchestrator_finished(batch_api)
 
     delete_partition_job(batch_api, wait=True, timeout_seconds=60)
     create_indexed_job(batch_api)
     wait_for_job(batch_api)
     # delete_partition_job(batch_api, wait=False)
-    delete_s3_data_if_other_orchestrator_finished(batch_api)
 
     logger.info("Pipeline driver completed successfully")
 
