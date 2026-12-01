@@ -121,7 +121,7 @@ work but have different lifetimes and different modules.
 | 15 | T2.10 | `dissolve(statistics=…)` and the `ranks` fix | not started |
 | 16 | T2.4 | Parents out-param and column constants | not started |
 | 16b | T2.12 | `TableOps.create_workspace` | **done** (slice 1c) |
-| 16c | T2.13 | Call identity: per-call workspace and scope namespace | manager half **done** (slice 1c); `Stage` and the stage entry point not started |
+| 16c | T2.13 | Call identity: per-call workspace and scope namespace | manager and `Stage` halves **done** (slice 1c); the stage entry point not started |
 | 17 | T3.1 | Native index behind the port | not started |
 | 18 | T3.3 | Dispatch minter-id registry | not started |
 | 19 | T3.4 | Ingest step and cross-run re-allocation | not started |
@@ -1177,16 +1177,18 @@ slice 1c of `findings/implementation_plan.md`.
 
 ## 16c. T2.13 — Call identity: per-call workspace and scope namespace
 
-**status:** manager half done (slice 1c); the `Stage` check and the stage entry point's
-binding not started. Still to land here: the per-file check on a loose file, its path from
+**status:** manager half and `Stage` half done (slice 1c); the stage entry point's
+binding not started. Still to land here: the entry binding one scratch scope and one
+materialiser per call, in `runtime/stage_entry.py`; the per-file check on a loose file, its path from
 the scratch root against the Windows file-path limit less the root allowance (A34), with
 the first method that hands out such a path; `staging/workspace.py` checks the directory
 now.
 
 **what done means** `Stage` gives each `OperationCall` a call identity in declaration order:
-the operation's short name, with `_2`, `_3`, ... on repeats, and rejects at import two
-different functions (different `qualified_name`) that share a short name in one stage. The
-stage entry point binds one scratch scope per call with the call identity as its namespace,
+the stage's qualified name, `:` and the operation's short name, with `_2`, `_3`, ... on
+repeats and the first unnumbered, and rejects at import two different functions
+(different `qualified_name`) that share a short name in one stage, and one `OperationCall`
+object listed twice. The stage entry point binds one scratch scope per call with the call identity as its namespace,
 and one materialiser per call. `ScratchFileManager` renders the operation workspace from the
 call identity and raises on a repeated (trail, leaf) within one call rather than returning a
 second path. Tests: two calls of one operation in a stage get two workspaces and pairwise

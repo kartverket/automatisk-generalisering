@@ -1805,8 +1805,13 @@ in a scratch dump, and still ambiguous for two calls of one function).
 and `runtime/stage_entry.py` (slice 1c); `02-runtime.md` §4.2.
 
 > *Landed in part 2026-11-25* in `staging/scratch.py`: the workspace stem renders from the
-> call identity and a repeated (trail, leaf) within one call raises. The `Stage` check and
-> the stage entry point's binding are still to land.
+> call identity and a repeated (trail, leaf) within one call raises. *Landed in part
+> 2026-11-30* in `core/pipeline.py`: `Stage.call_identities()` renders each call as the
+> stage's qualified name, `CALL_SEPARATOR` and the short name, numbered on repeats, and
+> construction refuses two functions sharing a short name, naming both, and one call
+> object listed twice; the `Stage` docstring holds the rule, and `CallIdentity` in
+> `core/types.py` is its transparent alias. The stage entry point's binding is still to
+> land in `runtime/stage_entry.py`.
 
 ## A30. Break-it-once evidence is reproducible and scoped
 
@@ -2849,6 +2854,14 @@ workspace name, and the location of a scratch dump. The manager takes the stage'
 qualified name as an opaque string and only renders it. Open: whether one typed value
 in `core/` carries all four, and what it renders to in each place.
 `destination:` `core/pipeline.py` and `staging/scratch.py`.
+
+> *Noted 2026-11-30 with the declarations lift.* `Stage.qualified_name` renders the stage
+> as `<scale>/<object>/<name>` and `Stage.call_identities()` renders a call as
+> `<stage>:<short>`, `<stage>:<short>_2` on repeats; both are `str`, the latter under the
+> transparent alias `CallIdentity`. The scratch manager renders both into workspace names.
+> Two consumers of the stage's identity are not written: the location of the scratch dump
+> and the stage's tree on the transfer volume (ADR-0021 ST-D26). Reopen when the second
+> of those is written, with all four renderings in hand.
 
 **B38. Attribute indexes and the internal file name length.** Opened 2026-11-26 with the
 scratch manager. The workspace-name bound rests on the longest file the engine writes

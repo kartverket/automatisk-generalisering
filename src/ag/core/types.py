@@ -22,6 +22,11 @@ DatasetName: TypeAlias = str
 StageName: TypeAlias = str
 OperationName: TypeAlias = str
 
+CallIdentity: TypeAlias = str
+"""One run of one operation in a stage: the stage's qualified name, a separator and the
+operation's short name, numbered on repeats. `Stage` computes it, the call's scratch scope
+carries it as its namespace, and the scratch manager renders it into a workspace name."""
+
 ParamName: TypeAlias = str
 """A keyword name in an operation function's signature."""
 

@@ -88,9 +88,7 @@ class ScratchHandle:
                 "handle(); one object cannot be two handles."
             )
         object.__setattr__(self, "name", name)
-        object.__setattr__(
-            self, "namespace", f"{owner.__module__}.{owner.__qualname__}"
-        )
+        object.__setattr__(self, "namespace", namespace_of(owner))
 
     def materialize(self, path: str) -> ScratchHandle:
         """Returns the runtime copy with `path` set. Called by the scratch manager only."""
@@ -111,6 +109,13 @@ class ScratchHandle:
         if self.namespace:
             return f"ScratchHandle({self.namespace}.{self.name}{where})"
         return f"ScratchHandle({self.name!r}, UNDECLARED{where})"
+
+
+def namespace_of(owner: type[object], /) -> str:
+    """The namespace of every handle declared in `owner`'s class body: its module and
+    qualified name, so two `Network` classes in different stage modules differ. The one
+    spelling, read by `__set_name__` and by the check that a stage uses its own handles."""
+    return f"{owner.__module__}.{owner.__qualname__}"
 
 
 def handle(data_type: DataType = DataType.FEATURE_CLASS) -> ScratchHandle:

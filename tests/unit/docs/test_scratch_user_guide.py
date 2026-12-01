@@ -25,6 +25,7 @@ import pytest
 
 from ag.adapters.fakes.memory.store import MemoryStore
 from ag.core import handles
+from ag.core.pipeline import CALL_SEPARATOR
 from tests.support.cases import multilines
 from tests.unit.docs import scratch_samples as samples
 
@@ -68,6 +69,12 @@ def page_fences(kind: str) -> dict[str, str]:
 
 def names_of(pod: samples.ScratchFileManager) -> list[str]:
     return [os.path.basename(path) for path in pod.manifest()]
+
+
+def test_the_sample_call_identity_is_spelled_as_a_stage_renders_it() -> None:
+    """The setup fence keeps the identity literal, so the page reads as the runtime hands
+    it to the manager; this ties the literal to the one declared separator."""
+    assert samples.CALL == f"{samples.STAGE}{CALL_SEPARATOR}thin_roads"
 
 
 def test_every_sample_block_is_on_the_page_and_equal() -> None:
