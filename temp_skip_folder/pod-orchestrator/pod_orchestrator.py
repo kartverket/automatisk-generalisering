@@ -4,6 +4,8 @@ import sys
 import time
 import logging
 from pathlib import Path
+from types import TracebackType
+from typing import Callable
 
 from kubernetes import client, config
 from minio import Minio
@@ -30,12 +32,6 @@ def download_s3_data_if_data_is_empty() -> None:
         raise FileNotFoundError(
             f"Expected PVC mount directory does not exist: {DATA_ROOT}"
         )
-
-    """
-    if next(DATA_ROOT.iterdir(), None) is not None:
-        logger.info("PVC data directory is not empty; skipping initial S3 download")
-        return
-    """
 
     environment_names = (
         "SCALITY_ENDPOINT",
@@ -123,7 +119,10 @@ PARTITION_JOB_NAME = f"{RUN_ID}-partitions"
 
 
 # Temporary zip, extracted data and outputs coexist in /tmp.
-EPHEMERAL_STORAGE = "2Gi"
+# For indexed roads these number should be 4, 20, 32
+# should be lower for indexed buildings but havent found exact numbers
+EPHEMERAL_STORAGE = "4Gi"
+WORKER_MEMORY_REQUEST = "20Gi"
 WORKER_MEMORY_LIMIT = "32Gi"
 
 
@@ -190,7 +189,7 @@ def create_indexed_job(batch_api):
                     containers=[
                         client.V1Container(
                             name="worker",
-                            image="ghcr.io/kartverket/automatisk-generalisering:on_prem_test",
+                            image="ghcr.io/kartverket/automatisk-generalisering:on_prem",
                             image_pull_policy="Always",
                             env=[
                                 client.V1EnvVar(
@@ -265,6 +264,7 @@ def create_indexed_job(batch_api):
                             resources=client.V1ResourceRequirements(
                                 requests={
                                     "ephemeral-storage": EPHEMERAL_STORAGE,
+                                    "memory": WORKER_MEMORY_REQUEST,
                                 },
                                 limits={
                                     "memory": WORKER_MEMORY_LIMIT,
@@ -313,7 +313,7 @@ def create_indexed_job(batch_api):
                             ),
                             max_skew=1,
                             topology_key="kubernetes.io/hostname",
-                            when_unsatisfiable="DoNotSchedule",
+                            when_unsatisfiable="ScheduleAnyway",
                         ),
                         client.V1TopologySpreadConstraint(
                             label_selector=client.V1LabelSelector(
@@ -499,6 +499,18 @@ def is_job_running(batch_api, job_name: str) -> bool:
     return True
 
 
+def _handle_rmtree_error(
+    _function: Callable[..., object],
+    path: str,
+    exc_info: tuple[type[BaseException], BaseException, TracebackType],
+) -> None:
+    error = exc_info[1]
+    if isinstance(error, FileNotFoundError):
+        logger.debug("Path disappeared while deleting %s", path)
+        return
+    raise error.with_traceback(exc_info[2])
+
+
 def delete_and_download_s3_data_if_other_orchestrator_finished(batch_api) -> None:
     """
     Deletes the downloaded data from /data unless the other orchestrator still uses it.
@@ -523,7 +535,7 @@ def delete_and_download_s3_data_if_other_orchestrator_finished(batch_api) -> Non
         folder_path = DATA_ROOT / folder
         if folder_path.exists():
             logger.info("Deleting %s", folder_path)
-            shutil.rmtree(folder_path)
+            shutil.rmtree(folder_path, onerror=_handle_rmtree_error)
 
     logger.info("Data in %s deleted", DATA_ROOT)
 

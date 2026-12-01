@@ -1201,8 +1201,8 @@ def give_points_score(files: dict):
 @timing_decorator
 def give_points_ramp_id(files: dict):
     """
-    Give points a numeric id (stored as text) derived from their coordinates,
-    so it is unique across partitions and does not change when the OBJECTID does.
+    Give points a numeric id (stored as text)
+    id is objectid + motorvegtype_score + vegkategori_score + typeveg_score
     """
     field_name = "ramp_id"
     arcpy.management.AddField(
@@ -1212,26 +1212,18 @@ def give_points_ramp_id(files: dict):
     )
 
     with arcpy.da.UpdateCursor(
-        files["potential_points"], ["SHAPE@XY", field_name]
+        files["potential_points"],
+        [
+            "OID@",
+            "motorvegtype_score",
+            "vegkategori_score",
+            "typeveg_score",
+            field_name,
+        ],
     ) as u_cur:
-        for (x, y), _ in u_cur:
-            u_cur.updateRow([(x, y), str(coordinate_ramp_id(x=x, y=y))])
-
-
-# Centimetre resolution; y has at most 10 digits in a metre-based CRS (below 1e8 m),
-# so x * Y_MULTIPLIER + y cannot overlap between different points.
-RAMP_ID_UNITS_PER_METER = 100
-RAMP_ID_Y_MULTIPLIER = 10**10
-
-
-def coordinate_ramp_id(x: float, y: float) -> int:
-    """
-    Numeric id built from the point coordinates (rounded to centimetres),
-    identical for the same location in every partition.
-    """
-    x_cm = round(x * RAMP_ID_UNITS_PER_METER)
-    y_cm = round(y * RAMP_ID_UNITS_PER_METER)
-    return x_cm * RAMP_ID_Y_MULTIPLIER + y_cm
+        for row in u_cur:
+            row[4] = f"{row[0]}{row[1]}{row[2]}{row[3]}"
+            u_cur.updateRow(row)
 
 
 def give_roads_ramp_id(files: dict):
