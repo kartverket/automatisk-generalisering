@@ -1,5 +1,5 @@
-"""Cases for the core lift: `core/operations.py`, `core/handles.py`, `core/types.py` and
-`core/errors.py`, each guard named by the test that catches it.
+"""Cases for the core lift: `core/operations.py`, `core/handles.py`, `core/types.py`,
+`core/errors.py` and `core/pipeline.py`, each guard named by the test that catches it.
 """
 
 from __future__ import annotations
@@ -10,10 +10,12 @@ OPS = "src/ag/core/operations.py"
 HANDLES = "src/ag/core/handles.py"
 TYPES = "src/ag/core/types.py"
 ERRORS = "src/ag/core/errors.py"
+PIPELINE = "src/ag/core/pipeline.py"
 T_OPS = "tests/unit/core/test_operation_classification.py"
 T_HANDLES = "tests/unit/core/test_handles.py"
 T_TYPES = "tests/unit/core/test_types.py"
 T_ERRORS = "tests/unit/core/test_errors.py"
+T_PIPELINE = "tests/unit/core/test_pipeline.py"
 
 CASES: tuple[Case, ...] = (
     Case(
@@ -534,6 +536,43 @@ CASES: tuple[Case, ...] = (
             ),
         ),
         tests_in(T_ERRORS, "test_a_bare_string_is_one_tool_message"),
+    ),
+    Case(
+        "P1",
+        "non-spatial PROCESSING input accepted",
+        PIPELINE,
+        (
+            (
+                "        if self.role is InputRole.PROCESSING and not "
+                "self.obj.data_type.spatial:",
+                "        if False:",
+            ),
+        ),
+        tests_in(T_PIPELINE, "test_a_non_spatial_processing_input_is_refused"),
+    ),
+    Case(
+        "P2",
+        "two functions sharing a short name accepted",
+        PIPELINE,
+        (("        if other != call.qualified_name:", "        if False:"),),
+        tests_in(
+            T_PIPELINE,
+            "test_two_functions_sharing_a_short_name_are_refused_naming_both",
+        ),
+    ),
+    Case(
+        "P3",
+        "undeclared handle accepted on stage IO",
+        PIPELINE,
+        (("    if not handle.namespace:", "    if False:"),),
+        tests_in(T_PIPELINE, "test_an_undeclared_handle_on_stage_io_is_refused"),
+    ),
+    Case(
+        "P4",
+        "one call object listed twice collapsed silently",
+        PIPELINE,
+        (("        if call in identities:", "        if False:"),),
+        tests_in(T_PIPELINE, "test_the_same_call_object_listed_twice_is_refused"),
     ),
 )
 

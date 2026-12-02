@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from ag.adapters.arcpy.table_ops import ArcpyTableOps
+from ag.core.pipeline import CALL_SEPARATOR
 from ag.core.types import PodRole
 from ag.staging.scratch import ScratchFileManager
 from ag.staging.workspace import INTERNAL_FILE_NAME_LENGTH
@@ -25,7 +26,7 @@ pytestmark = pytest.mark.arcpy
 STAGE = "n100/road/thin_roads"
 """A stage's qualified name, as T2.13 shapes it; opaque to the manager."""
 
-CALLS = (f"{STAGE}:dissolve", f"{STAGE}:dissolve_2")
+CALLS = (f"{STAGE}{CALL_SEPARATOR}dissolve", f"{STAGE}{CALL_SEPARATOR}dissolve_2")
 """Call identities carrying the stage and the operation; the two separators the
 rendering must keep out of a path."""
 

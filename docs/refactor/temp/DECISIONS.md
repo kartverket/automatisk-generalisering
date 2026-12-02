@@ -1805,8 +1805,13 @@ in a scratch dump, and still ambiguous for two calls of one function).
 and `runtime/stage_entry.py` (slice 1c); `02-runtime.md` §4.2.
 
 > *Landed in part 2026-11-25* in `staging/scratch.py`: the workspace stem renders from the
-> call identity and a repeated (trail, leaf) within one call raises. The `Stage` check and
-> the stage entry point's binding are still to land.
+> call identity and a repeated (trail, leaf) within one call raises. *Landed in part
+> 2026-11-30* in `core/pipeline.py`: `Stage.call_identities()` renders each call as the
+> stage's qualified name, `CALL_SEPARATOR` and the short name, numbered on repeats, and
+> construction refuses two functions sharing a short name, naming both, and one call
+> object listed twice; the `Stage` docstring holds the rule, and `CallIdentity` in
+> `core/types.py` is its transparent alias. The stage entry point's binding is still to
+> land in `runtime/stage_entry.py`.
 
 ## A30. Break-it-once evidence is reproducible and scoped
 
@@ -2850,6 +2855,14 @@ qualified name as an opaque string and only renders it. Open: whether one typed 
 in `core/` carries all four, and what it renders to in each place.
 `destination:` `core/pipeline.py` and `staging/scratch.py`.
 
+> *Noted 2026-11-30 with the declarations lift.* `Stage.qualified_name` renders the stage
+> as `<scale>/<object>/<name>` and `Stage.call_identities()` renders a call as
+> `<stage>:<short>`, `<stage>:<short>_2` on repeats; both are `str`, the latter under the
+> transparent alias `CallIdentity`. The scratch manager renders both into workspace names.
+> Two consumers of the stage's identity are not written: the location of the scratch dump
+> and the stage's tree on the transfer volume (ADR-0021 ST-D26). Reopen when the second
+> of those is written, with all four renderings in hand.
+
 **B38. Attribute indexes and the internal file name length.** Opened 2026-11-26 with the
 scratch manager. The workspace-name bound rests on the longest file the engine writes
 inside a geodatabase, 48 characters for the system tables; an attribute index adds a file
@@ -2858,3 +2871,18 @@ row e4), so an index name over 34 characters would be the longest file and a wor
 bound would put it past the Windows file-path limit. Nothing creates an attribute index
 today. Open until something does: whether the bound grows, or index names are capped at 34.
 `destination:` `staging/workspace.py`, `INTERNAL_FILE_NAME_LENGTH`.
+
+**B39. Runtime quality results as findings.** Opened 2026-12-02 with the declarations lift.
+The legacy `geometry_validation/` checks are ported 1:1 in what they check; how and where
+they run is new. Each partition pod grades its data between operations and writes its
+result into its attempt directory (ADR-0021 ST-D26). Fan-in reads the marked attempts,
+takes the worst grade across pods, grades the merged output, runs the seam check between
+partitions, and writes the result as findings in the stage record, as it does for
+warnings. The checks are written so that a grade does not depend on the partition count.
+Severity: error aborts the run and needs manual oversight, and later starts the
+troubleshooting sequence; warning does not abort and is reviewed after the run; passed.
+Open: a pass level, or a count of checks run, so that a pass is a record and not an
+absence; structured fields for stage, partition and check key, and the measured values,
+so a warning can be reviewed without a rerun; whether the orchestrator gates after each
+stage or only after the run. Decide when the first check is ported.
+`destination:` ADR-0021 and `core/findings.py`.

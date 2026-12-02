@@ -13,6 +13,7 @@ import pytest
 from ag.adapters.fakes.memory.store import MemoryStore
 from ag.adapters.fakes.memory.table_ops import MemoryTableOps
 from ag.core.handles import ScratchHandle
+from ag.core.pipeline import CALL_SEPARATOR
 from ag.core.types import DataType, PodRole
 from ag.ports.errors import PortContractError
 from ag.staging.errors import StagingError, WorkspaceError
@@ -30,7 +31,7 @@ from ag.staging.workspace import (
 STAGE = "n100/road/thin_roads"
 """A stage's qualified name, as T2.13 shapes it; opaque to the manager."""
 
-CALLS = (f"{STAGE}:dissolve", f"{STAGE}:dissolve_2")
+CALLS = (f"{STAGE}{CALL_SEPARATOR}dissolve", f"{STAGE}{CALL_SEPARATOR}dissolve_2")
 """Call identities carrying the stage and the operation; the two separators the
 rendering must keep out of a path."""
 
@@ -115,9 +116,9 @@ def test_an_index_pairs_with_the_partition_role_only(
 def test_an_unknown_call_is_refused(tmp_path: Path) -> None:
     made = manager(tmp_path)
     with pytest.raises(StagingError):
-        made.operation_workspace(f"{STAGE}:other")
+        made.operation_workspace(f"{STAGE}{CALL_SEPARATOR}other")
     with pytest.raises(StagingError):
-        made.scope_for(f"{STAGE}:other")
+        made.scope_for(f"{STAGE}{CALL_SEPARATOR}other")
 
 
 def test_a_repeated_call_identity_is_refused(tmp_path: Path) -> None:
@@ -129,7 +130,7 @@ def test_two_identities_rendering_alike_without_regard_to_case_are_refused(
     tmp_path: Path,
 ) -> None:
     with pytest.raises(WorkspaceError) as caught:
-        manager(tmp_path, calls=(f"{STAGE}/Op", f"{STAGE}:op"))
+        manager(tmp_path, calls=(f"{STAGE}/Op", f"{STAGE}{CALL_SEPARATOR}op"))
     assert caught.value.context.handle is not None
 
 
@@ -137,7 +138,7 @@ def test_a_call_rendering_like_the_stage_is_refused(tmp_path: Path) -> None:
     """The stage and every call share one pod stem, so a call whose rendered identity
     equals the stage's would be the stage workspace."""
     with pytest.raises(WorkspaceError) as caught:
-        manager(tmp_path, calls=(STAGE.replace("/", ":").upper(),))
+        manager(tmp_path, calls=(STAGE.replace("/", CALL_SEPARATOR).upper(),))
     assert caught.value.context.handle == "N100_ROAD_THIN_ROADS"
 
 

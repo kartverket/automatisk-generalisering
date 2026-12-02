@@ -507,6 +507,25 @@ holds none); B27 opened (when the facade is wrapped); T4.3 stays open for 2a. Ev
 
 ##### Slice 1c: the runtime around it, a fixture stage end to end, the guide
 
+**Status, 2026-11-30.** The catalog methods and the scratch manager landed ahead of the
+declarations, as §3 allows (`findings/slice_1c_catalog_methods_evidence.md`,
+`findings/slice_1c_scratch_manager_evidence.md`). **The declarations work of §3:**
+`core/data_objects.py`, `core/findings.py`, `core/pipeline.py`, `core/graph.py`,
+`core/policy.py` and `core/validation.py` lifted into `src/ag/core/`, each citing its
+verdict in `template_review.md` §2; `CallIdentity` added to `core/types.py` and
+`namespace_of` to `core/handles.py`. Departures recorded on the way: the role guard and
+the radius docstring (ADR-0021 ST-D13, ST-D15, ST-D17); the `Stage` half of A29 as
+`Stage.call_identities()`, a mapping keyed by `OperationCall`, with the same-short-name
+refusal and a refusal of one call object listed twice; `Pipeline.external_inputs` and
+`policy.pipeline_environment` not lifted (ADR-0018 AR-R9); `validate` typed and running
+the implemented checks only, the three unimplemented ones joining it when written;
+`not_statically_checkable` dropped; the own-handles check compares module plus qualified
+name, which is what `__set_name__` stamps; per-call findings name the call identity;
+`operation_order` returns call identities; `derive_stage_dependencies` keyed by qualified
+name. `Finding` and `Severity` sit in `core/findings.py` (`project_tree.md` §8 departure 2).
+Still open under T2.13: the stage entry point's binding and the loose-file check. Evidence:
+`findings/slice_1c_declarations_evidence.md`.
+
 **Contains.**
 - Lifts, each citing its verdict: `core/locations.py` (one set of storage roots from settings,
   `for_environment` not lifted; `core/data_objects.py` and `core/pipeline.py`, which it
