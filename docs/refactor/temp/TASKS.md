@@ -147,6 +147,7 @@ work but have different lifetimes and different modules.
 | 35 | T5.2 | Completeness assertions | not started |
 | 36 | T5.3 | Origin-closure check | not started |
 | 37 | T5.4 | Ownership-assignment verification | not started |
+| 37b | T5.5 | Legacy geometry checks as findings | not started |
 | 38 | T6.1 | Edge storage format | not started |
 | 39 | T6.2 | Lineage walk API, with boundary-crossing and named degradation | not started |
 | 40 | T7.1 | Documentation-only migration (A1.x) | not started |
@@ -2249,6 +2250,30 @@ spent on verification rather than assumed.
 **decision refs** A15.4, A6.
 
 **doc migration** A15.4 → the lineage module docstring and `02-runtime.md` §7.
+
+---
+
+## 37b. T5.5 — Legacy geometry checks as findings
+
+**status:** not started
+
+**what done means** The `geometry_validation/` checks run in the new runtime and check what
+they check today, 1:1; how and where they run is new. Each partition pod runs them on its
+data between operations and writes the result into its attempt directory (ADR-0021
+ST-D26). Fan-in reads the marked attempts, takes the worst grade across pods, grades the
+merged output, runs the seam check between partitions, and writes the result as findings
+in the stage record, as it does for warnings. Fan-in is the one component that sees every
+partition. An error aborts the run; a warning is reviewed after the run. The tests show
+that a grade does not depend on the partition count. B39's open points, a pass record,
+structured fields and where the orchestrator gates, are decided with the first check.
+
+**files touched** `core/findings.py`, the pod entry and fan-in under `runtime/`.
+
+**depends on** T5.1.
+
+**decision refs** B39.
+
+**doc migration** B39 → ADR-0021 and `core/findings.py` when decided.
 
 ---
 

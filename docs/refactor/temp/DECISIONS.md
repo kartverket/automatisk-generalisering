@@ -2871,3 +2871,18 @@ row e4), so an index name over 34 characters would be the longest file and a wor
 bound would put it past the Windows file-path limit. Nothing creates an attribute index
 today. Open until something does: whether the bound grows, or index names are capped at 34.
 `destination:` `staging/workspace.py`, `INTERNAL_FILE_NAME_LENGTH`.
+
+**B39. Runtime quality results as findings.** Opened 2026-12-02 with the declarations lift.
+The legacy `geometry_validation/` checks are ported 1:1 in what they check; how and where
+they run is new. Each partition pod grades its data between operations and writes its
+result into its attempt directory (ADR-0021 ST-D26). Fan-in reads the marked attempts,
+takes the worst grade across pods, grades the merged output, runs the seam check between
+partitions, and writes the result as findings in the stage record, as it does for
+warnings. The checks are written so that a grade does not depend on the partition count.
+Severity: error aborts the run and needs manual oversight, and later starts the
+troubleshooting sequence; warning does not abort and is reviewed after the run; passed.
+Open: a pass level, or a count of checks run, so that a pass is a record and not an
+absence; structured fields for stage, partition and check key, and the measured values,
+so a warning can be reviewed without a rerun; whether the orchestrator gates after each
+stage or only after the run. Decide when the first check is ported.
+`destination:` ADR-0021 and `core/findings.py`.
