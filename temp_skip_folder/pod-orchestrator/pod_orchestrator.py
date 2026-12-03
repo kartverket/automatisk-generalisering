@@ -110,6 +110,11 @@ PIPELINE_CONFIGS: dict[str, tuple[str, str]] = {
     "n100_roads": ("n100", "road"),
     "n100_buildings": ("n100", "building"),
 }
+# Feature classes the fan-in Job merges per pipeline.
+FAN_IN_FC_NAMES: dict[str, str] = {
+    "n100_roads": "Road",
+    "n100_buildings": "BygningsPunkt,Grunnriss,OmrissLinje,Piktogram,TuristHytte",
+}
 PIPELINE_NAME = os.environ.get("PIPELINE_NAME", "n100_roads")
 try:
     PIPELINE_SCALE, PIPELINE_OBJECT = PIPELINE_CONFIGS[PIPELINE_NAME]
@@ -118,8 +123,17 @@ except KeyError:
         f"PIPELINE_NAME must be one of {', '.join(PIPELINE_CONFIGS)}, "
         f"got {PIPELINE_NAME!r}"
     ) from None
+FAN_IN_FC_NAMES_VALUE = os.environ.get(
+    "FAN_IN_FC_NAMES", FAN_IN_FC_NAMES[PIPELINE_NAME]
+)
+# pvc_fan_in.py method names equal the pipeline object names.
+FAN_IN_METHOD_VALUE = PIPELINE_OBJECT
 
 PARTITION_JOB_NAME = f"{RUN_ID}-partitions"
+FAN_IN_JOB_NAME = f"{RUN_ID}-fan-in"
+FAN_IN_IMAGE = os.environ.get(
+    "FAN_IN_IMAGE", "ghcr.io/kartverket/automatisk-generalisering:fan_in"
+)
 
 
 # Temporary zip, extracted data and outputs coexist in /tmp.
@@ -374,6 +388,273 @@ def create_indexed_job(batch_api):
         ) from e
 
 
+def create_fan_in_job(batch_api):
+    """
+    Creates a single-pod Job that runs custom_tools/general_tools/pvc_fan_in.py
+    (the Dockerfile fan_in target): it merges the partition outputs on the PVC
+    and uploads the result to Scality.
+    """
+    logger.info(f"Creating fan-in Job: {FAN_IN_JOB_NAME}")
+    logger.info(f"Namespace: {NAMESPACE}")
+
+    job = client.V1Job(
+        api_version="batch/v1",
+        kind="Job",
+        metadata=client.V1ObjectMeta(
+            name=FAN_IN_JOB_NAME,
+            labels={
+                "app": "partitioned-pipeline",
+                "run-id": RUN_ID,
+                "pipeline-role": "fan-in",
+            },
+            owner_references=[
+                client.V1OwnerReference(
+                    api_version="batch/v1",
+                    kind="Job",
+                    name=OWNER_JOB_NAME,
+                    uid=OWNER_JOB_UID,
+                    controller=False,
+                    block_owner_deletion=False,
+                )
+            ],
+            annotations={
+                "argocd.argoproj.io/tracking-id": f"{os.environ.get('ARGOTRACKING')}{FAN_IN_JOB_NAME}",
+                "argocd.argoproj.io/sync-options": "Prune=false",
+            },
+        ),
+        spec=client.V1JobSpec(
+            backoff_limit=0,
+            ttl_seconds_after_finished=604800,
+            template=client.V1PodTemplateSpec(
+                metadata=client.V1ObjectMeta(
+                    labels={
+                        "app": "fan-in",
+                        "run-id": RUN_ID,
+                        "pipeline-role": "fan-in",
+                    }
+                ),
+                spec=client.V1PodSpec(
+                    containers=[
+                        client.V1Container(
+                            name="fan-in",
+                            image=FAN_IN_IMAGE,
+                            image_pull_policy="Always",
+                            env=[
+                                client.V1EnvVar(name="RUN_ID", value=RUN_ID),
+                                client.V1EnvVar(
+                                    name="PARTITION_COUNT",
+                                    value=str(PARTITION_COUNT),
+                                ),
+                                client.V1EnvVar(
+                                    name="ENVIRONMENT",
+                                    value="on_prem",
+                                ),
+                                client.V1EnvVar(
+                                    name="SCALE",
+                                    value=PIPELINE_SCALE,
+                                ),
+                                client.V1EnvVar(
+                                    name="OBJECT",
+                                    value=PIPELINE_OBJECT,
+                                ),
+                                client.V1EnvVar(
+                                    name="PIPELINE_NAME",
+                                    value=PIPELINE_NAME,
+                                ),
+                                client.V1EnvVar(
+                                    name="FAN_IN_FC_NAMES",
+                                    value=FAN_IN_FC_NAMES_VALUE,
+                                ),
+                                client.V1EnvVar(
+                                    name="FAN_IN_METHOD",
+                                    value=FAN_IN_METHOD_VALUE,
+                                ),
+                                client.V1EnvVar(
+                                    name="GIS_FILES_ROOT",
+                                    value=str(
+                                        DATA_ROOT / GIS_FILES_FOLDER / "ag_inputs"
+                                    ),
+                                ),
+                                client.V1EnvVar(
+                                    name="GIS_OUTPUTS_ROOT",
+                                    value=WORKER_GIS_OUTPUTS_ROOT,
+                                ),
+                            ],
+                            env_from=[
+                                client.V1EnvFromSource(
+                                    config_map_ref=client.V1ConfigMapEnvSource(
+                                        name="on-prem-config"
+                                    )
+                                ),
+                                client.V1EnvFromSource(
+                                    secret_ref=client.V1SecretEnvSource(
+                                        name="scality-credentials"
+                                    )
+                                ),
+                            ],
+                            volume_mounts=[
+                                client.V1VolumeMount(
+                                    name="tmp",
+                                    mount_path="/tmp",
+                                ),
+                                client.V1VolumeMount(
+                                    name="data",
+                                    mount_path=str(DATA_ROOT),
+                                ),
+                            ],
+                            resources=client.V1ResourceRequirements(
+                                requests={
+                                    "ephemeral-storage": EPHEMERAL_STORAGE,
+                                },
+                                limits={
+                                    "memory": WORKER_MEMORY_LIMIT,
+                                    "ephemeral-storage": EPHEMERAL_STORAGE,
+                                },
+                            ),
+                            security_context=client.V1SecurityContext(
+                                allow_privilege_escalation=False,
+                                capabilities=client.V1Capabilities(drop=["ALL"]),
+                                privileged=False,
+                                read_only_root_filesystem=True,
+                                run_as_group=150,
+                                run_as_non_root=True,
+                                run_as_user=150,
+                                seccomp_profile=client.V1SeccompProfile(
+                                    type="RuntimeDefault"
+                                ),
+                            ),
+                            termination_message_path="/dev/termination-log",
+                            termination_message_policy="File",
+                        )
+                    ],
+                    dns_policy="ClusterFirst",
+                    image_pull_secrets=[
+                        client.V1LocalObjectReference(name="github-auth")
+                    ],
+                    priority_class_name="skip-medium",
+                    restart_policy="Never",
+                    scheduler_name="default-scheduler",
+                    security_context=client.V1PodSecurityContext(
+                        fs_group=150,
+                        seccomp_profile=client.V1SeccompProfile(type="RuntimeDefault"),
+                        supplemental_groups=[150],
+                    ),
+                    termination_grace_period_seconds=30,
+                    volumes=[
+                        client.V1Volume(
+                            name="tmp",
+                            empty_dir=client.V1EmptyDirVolumeSource(
+                                size_limit=EPHEMERAL_STORAGE
+                            ),
+                        ),
+                        client.V1Volume(
+                            name="data",
+                            persistent_volume_claim=client.V1PersistentVolumeClaimVolumeSource(
+                                claim_name=DATA_PVC_CLAIM_NAME,
+                            ),
+                        ),
+                    ],
+                ),
+            ),
+        ),
+    )
+
+    try:
+        created_job = batch_api.create_namespaced_job(
+            namespace=NAMESPACE,
+            body=job,
+        )
+        logger.info(
+            f"Created fan-in Job successfully: "
+            f"name={created_job.metadata.name}, "
+            f"namespace={created_job.metadata.namespace}, "
+            f"uid={created_job.metadata.uid}"
+        )
+    except client.exceptions.ApiException as e:
+        raise RuntimeError(
+            "Failed to create fan-in Job "
+            f"name={FAN_IN_JOB_NAME} namespace={NAMESPACE}. "
+            f"status={e.status}, reason={e.reason}, body={e.body}"
+        ) from e
+    except Exception as e:
+        raise RuntimeError(
+            "Unexpected error while creating fan-in Job "
+            f"name={FAN_IN_JOB_NAME} namespace={NAMESPACE}: {e}"
+        ) from e
+
+
+def delete_fan_in_job(batch_api, timeout_seconds: int = 60):
+    """
+    Deletes the fan-in Job if it exists and waits until it is fully removed.
+    """
+    logger.info(f"Deleting Job: {FAN_IN_JOB_NAME} (namespace={NAMESPACE})")
+
+    try:
+        batch_api.delete_namespaced_job(
+            name=FAN_IN_JOB_NAME,
+            namespace=NAMESPACE,
+            body=client.V1DeleteOptions(
+                propagation_policy="Background",
+                grace_period_seconds=0,
+            ),
+        )
+    except client.exceptions.ApiException as e:
+        if e.status == 404:
+            logger.info(f"Job already absent: {FAN_IN_JOB_NAME}")
+            return
+        raise RuntimeError(
+            "Failed to delete fan-in Job "
+            f"name={FAN_IN_JOB_NAME} namespace={NAMESPACE}. "
+            f"status={e.status}, reason={e.reason}, body={e.body}"
+        ) from e
+
+    deadline = time.time() + timeout_seconds
+    while time.time() < deadline:
+        try:
+            batch_api.read_namespaced_job(name=FAN_IN_JOB_NAME, namespace=NAMESPACE)
+            logger.info(f"Waiting for Job deletion: {FAN_IN_JOB_NAME}")
+            time.sleep(2)
+        except client.exceptions.ApiException as e:
+            if e.status == 404:
+                logger.info(f"Job deleted: {FAN_IN_JOB_NAME}")
+                return
+            raise RuntimeError(
+                "Error while verifying Job deletion "
+                f"name={FAN_IN_JOB_NAME} namespace={NAMESPACE}. "
+                f"status={e.status}, reason={e.reason}, body={e.body}"
+            ) from e
+
+    raise TimeoutError(
+        f"Timed out waiting for Job deletion: {FAN_IN_JOB_NAME} "
+        f"(timeout_seconds={timeout_seconds})"
+    )
+
+
+def wait_for_fan_in_job(batch_api):
+    """
+    Waits until the fan-in Job has succeeded, and raises if it fails.
+    """
+    logger.info(f"Waiting for Job to complete: {FAN_IN_JOB_NAME}")
+
+    while True:
+        status = batch_api.read_namespaced_job(
+            name=FAN_IN_JOB_NAME,
+            namespace=NAMESPACE,
+        ).status
+
+        if (status.succeeded or 0) >= 1:
+            logger.info("Fan-in Job completed successfully")
+            return
+
+        for condition in status.conditions or []:
+            if condition.type == "Failed" and condition.status == "True":
+                raise RuntimeError(
+                    f"Fan-in Job failed: {condition.reason} - {condition.message}"
+                )
+
+        time.sleep(30)
+
+
 def wait_for_job(batch_api):
     """
     Waits until the indexed Job has completed all partitions.
@@ -541,11 +822,15 @@ def main():
 
     batch_api = client.BatchV1Api()
 
-    delete_and_download_s3_data_if_other_orchestrator_finished(batch_api)
+    # delete_and_download_s3_data_if_other_orchestrator_finished(batch_api)
 
     delete_partition_job(batch_api, wait=True, timeout_seconds=60)
     create_indexed_job(batch_api)
     wait_for_job(batch_api)
+
+    delete_fan_in_job(batch_api)
+    create_fan_in_job(batch_api)
+    wait_for_fan_in_job(batch_api)
     # delete_partition_job(batch_api, wait=False)
 
     logger.info("Pipeline driver completed successfully")

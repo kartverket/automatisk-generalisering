@@ -31,7 +31,14 @@ R = TypeVar("R")
 OPERATION_RETRY_ATTEMPTS = 6
 OPERATION_RETRY_TOTAL_DELAY_S = 600
 OPERATION_RETRY_DELAY_S = OPERATION_RETRY_TOTAL_DELAY_S / OPERATION_RETRY_ATTEMPTS
-COMPLETED_OUTPUT_CUTOFF = datetime(2026, 11, 18, tzinfo=timezone.utc)
+COMPLETED_OUTPUT_CUTOFF = datetime(2026, 10, 18, tzinfo=timezone.utc)
+PVC_FAN_IN_ROOT = Path("/data/pvc_fan_in/")
+
+
+def pvc_fan_in_dir(*, pipeline_name: str) -> Path:
+    """Fan-in folder of one pipeline, so pipelines sharing the PVC never touch
+    each other's partition outputs."""
+    return PVC_FAN_IN_ROOT / pipeline_name
 
 
 def output_archive_object_name(
@@ -108,6 +115,33 @@ def get_object_last_modified(
         bucket_name=bucket_name,
         object_name=object_name,
     ).last_modified
+
+
+@retry_on_transient_error
+def download_file(
+    client: Minio, bucket_name: str, object_name: str, file_path: Path
+) -> None:
+    """Download an object to a local file, retrying the whole download on transient errors."""
+    client.fget_object(
+        bucket_name=bucket_name,
+        object_name=object_name,
+        file_path=str(file_path),
+    )
+
+
+def download_and_unzip(
+    client: Minio, bucket_name: str, object_name: str, target_dir: Path
+) -> None:
+    """Download a zip archive from Scality and extract it into a per-archive
+    subdirectory of target_dir, so archives with the same inner gdb name
+    (one per completion index) do not overwrite each other."""
+    target_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        zip_path = Path(tmp_dir) / Path(object_name).name
+        logger.info("Downloading s3://%s/%s", bucket_name, object_name)
+        download_file(client, bucket_name, object_name, zip_path)
+        shutil.unpack_archive(zip_path, target_dir, format="zip")
+    logger.info("Unzipped %s to %s", object_name, target_dir)
 
 
 class RetryingScalityPipelineCheckpoint(ScalityPipelineCheckpoint):
@@ -360,6 +394,33 @@ def main():
                 job_completion_index,
                 COMPLETED_OUTPUT_CUTOFF,
             )
+            logger.info("Downloading to PVC")
+            target_dir = (
+                pvc_fan_in_dir(pipeline_name=os.environ["PIPELINE_NAME"])
+                / job_completion_index
+            )
+
+            if target_dir.exists():
+                logger.info(
+                    "%s already exists in PVC",
+                    job_completion_index,
+                )
+                return
+
+            objects_to_download = [
+                object_name
+                for object_name in completion_object_names
+                if args.obj != "building" or "final_outputs" in object_name
+            ]
+
+            for object_name in objects_to_download:
+                download_and_unzip(
+                    client=s3,
+                    bucket_name=bucket_name,
+                    object_name=object_name,
+                    target_dir=target_dir,
+                )
+                logger.info("Downloaded %s to PVC %s", object_name, target_dir)
             return
 
     key = (args.scale, args.obj)
@@ -422,6 +483,16 @@ def main():
             local_path=layout.gdb(scale="n100", name="final_outputs"),
             object_name=final_outputs_object_name,
         )
+
+        # copy final outputs to fan-in dir too
+        shutil.copytree(
+            layout.gdb(scale="n100", name="final_outputs"),
+            pvc_fan_in_dir(pipeline_name=args.pipeline_name),
+        )
+        return
+
+    # add results in fan-in dir
+    shutil.copytree(output_gdb_path, pvc_fan_in_dir(pipeline_name=args.pipeline_name))
 
 
 if __name__ == "__main__":
