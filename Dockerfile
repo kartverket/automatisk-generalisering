@@ -26,8 +26,5 @@ ENV SCALE=scale OBJECT=object
 FROM base AS on_prem
 CMD ["python", "main_on_prem.py"]
 
-FROM base AS on_cloud
-CMD ["python", "main_on_cloud.py"]
-
-FROM base AS run_partition
-CMD ["python", "temp_skip_folder/core/pipelines/run_partition.py"]
+FROM base AS fan_in
+CMD ["python", "custom_tools/general_tools/pvc_fan_in.py"]

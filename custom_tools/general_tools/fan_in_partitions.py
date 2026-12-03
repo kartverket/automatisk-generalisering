@@ -1,6 +1,7 @@
 import logging
 import math
 import os
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Literal, TypeAlias
@@ -734,12 +735,111 @@ def _log_summary(
             logger.info(f"No {name} lines")
 
 
+def _partition_outputs(gdb: str, prefix: str) -> dict[int, str]:
+    """
+    Returns the feature classes in gdb named {prefix}{index}, keyed by index.
+    """
+    pattern = re.compile(rf"^{re.escape(prefix)}(\d+)$")
+    outputs: dict[int, str] = {}
+    for dirpath, _, names in arcpy.da.Walk(gdb, datatype="FeatureClass"):
+        for name in names:
+            match = pattern.match(name)
+            if match:
+                outputs[int(match.group(1))] = os.path.join(dirpath, name)
+    if not outputs:
+        raise RuntimeError(f"No feature classes named {prefix}<index> in {gdb}")
+    return outputs
+
+
+def merge_building_outputs(
+    indexed_outputs_gdb: str,
+    partitioning_gdb: str,
+    output_name_prefix: str,
+    partition_feature_name: str = dn.road_partitions_fan_out,
+) -> str:
+    """
+    What:
+        Keeps, from each indexed output, the features whose center lies in its
+        own partition, and merges them into {output_name_prefix}merged in
+        indexed_outputs_gdb. Features are kept whole, never cut.
+
+    How:
+        Output {output_name_prefix}{i} is matched to the partition in
+        partition_feature_name (in partitioning_gdb) where partition_index = i.
+        Outputs without a matching partition raise an error. The partitions
+        must not overlap, or features with their center in an overlap are
+        duplicated.
+
+    Returns:
+        The path of the merged feature class.
+    """
+    partition_feature = os.path.join(str(partitioning_gdb), partition_feature_name)
+    if not arcpy.Exists(partition_feature):
+        raise FileNotFoundError(f"Partition feature not found: {partition_feature}")
+
+    outputs = _partition_outputs(str(indexed_outputs_gdb), output_name_prefix)
+    merged = os.path.join(str(indexed_outputs_gdb), f"{output_name_prefix}merged")
+    selected: list[str] = []
+    partition_layer = "fan_in_partition_layer"
+    output_layer = "fan_in_output_layer"
+    layers = (partition_layer, output_layer)
+
+    try:
+        for index, output in sorted(outputs.items()):
+            where = f"{PARTITION_INDEX_FIELD} = {index}"
+            arcpy.management.MakeFeatureLayer(
+                in_features=partition_feature,
+                out_layer=partition_layer,
+                where_clause=where,
+            )
+            if int(arcpy.management.GetCount(partition_layer).getOutput(0)) == 0:
+                raise ValueError(f"No partition with {where} in {partition_feature}")
+            arcpy.management.MakeFeatureLayer(
+                in_features=output, out_layer=output_layer
+            )
+
+            count = _select_by_location(
+                in_layer=output_layer,
+                overlap_type="HAVE_THEIR_CENTER_IN",
+                select_features=partition_layer,
+            )
+            logger.info(
+                f"{count} features of {output} have center in partition {index}"
+            )
+            if count:
+                selected_path = os.path.join(
+                    str(indexed_outputs_gdb),
+                    f"{output_name_prefix}selected_{index}",
+                )
+                arcpy.management.CopyFeatures(
+                    in_features=output_layer, out_feature_class=selected_path
+                )
+                selected.append(selected_path)
+            for layer in layers:
+                arcpy.management.Delete(layer)
+
+        if not selected:
+            raise RuntimeError("No features have their center in any partition")
+        if arcpy.Exists(merged):
+            arcpy.management.Delete(merged)
+        arcpy.management.Merge(inputs=selected, output=merged)
+        logger.info(f"Merged {len(selected)} partition outputs into {merged}")
+    finally:
+        for name in [*layers, *selected]:
+            if arcpy.Exists(name):
+                arcpy.management.Delete(name)
+
+    return merged
+
+
 if __name__ == "__main__":
     environment_setup.main()
 
-    INDEXED_OUTPUTS_GDB = r"C:\GIS_Files\imported\double_thin_only_output.gdb"
+    INDEXED_OUTPUTS_GDB = r"C:\temp\n100buildings\final_outputs.gdb"
+
     partitioning_gdb = GIS_FILES_ROOT / dn.raw_data / f"{dn.partitioning.lower()}.gdb"
 
+    """
     fan_in_partitions(
         indexed_outputs_gdb=INDEXED_OUTPUTS_GDB,
         fan_out_feature=str(partitioning_gdb / dn.road_partitions_fan_out),
@@ -751,4 +851,11 @@ if __name__ == "__main__":
             root_file=Road_N100.fan_in___root___n100_road.value
         ),
         mode="partial",
+        output_name_prefix="final_output_"
+    )
+    """
+    merge_building_outputs(
+        indexed_outputs_gdb=INDEXED_OUTPUTS_GDB,
+        partitioning_gdb=str(partitioning_gdb),
+        output_name_prefix="BygningsPunkt_",
     )
