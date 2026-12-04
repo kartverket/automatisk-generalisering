@@ -91,9 +91,10 @@ fails there, which enforces the no-ArcPy-in-core rule for free.
 A test that needs ArcPy is marked `@pytest.mark.arcpy`. `tests/conftest.py` gives the marker
 the same behaviour in every environment:
 
-- **A bare `pytest` where ArcPy cannot be imported** skips every marked test, with the import
-  error as the skip reason. So `pytest` works in WSL, in CI and under any Windows Python.
-- **`pytest -m arcpy` where ArcPy cannot be imported** ends the session at once with exit
+- **A bare `pytest` where ArcPy is not installed** skips every marked test; the skip reason
+  says so and points at the image. So `pytest` works in WSL, in CI and under any Python
+  without ArcPy.
+- **`pytest -m arcpy` where ArcPy is not installed** ends the session at once with exit
   code 1. A misconfigured image cannot report green with every ArcPy test skipped.
 - **An unmarked test that imports ArcPy** is not touched: it fails on its `ImportError`. That
   is the property the marker exists for. Mark the test, or stop importing ArcPy.

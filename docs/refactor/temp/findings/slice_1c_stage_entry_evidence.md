@@ -35,8 +35,10 @@ ADR-0018 AR-D27). Every check below is engine-free; the one engine run is the pr
   under `ag.adapters.fakes.`, under `ag.runtime.` or outside `ag.generalization.` (the
   trailing dot included, so the package itself and `ag.generalizationx` are refused),
   checks the imported module's `__name__` again, and refuses a missing or non-`Stage`
-  attribute. A recording meta path finder in the tests shows no import is attempted on a
-  refusal.
+  attribute. The tests replace `import_module`, where `stage_ref` binds it, with one that
+  fails the test, so a refusal that reached the import fails whether or not the module is
+  already loaded; a meta path finder would miss a module already in `sys.modules`, and the
+  refused modules the tests name are.
 - `runtime/pod.py`: `POD_ENTRY` and `LOCAL_ENTRY`; `tests/unit/runtime/test_pod.py` asserts
   each entry's `__name__` equals its constant.
 - `runtime/pod_entry.py` and `runtime/local.py`: both read the settings once, configure
@@ -79,12 +81,16 @@ ADR-0018 AR-D27). Every check below is engine-free; the one engine run is the pr
   `tests/conftest.py` answers whether ArcPy is installed through `importlib.util.find_spec`,
   so collection imports nothing; `tests/static/test_row_shape.py` lists the two transport
   methods as outside the grammar.
-- `tools/break_once/cases/runtime.py` (R1 to R20), `cases/staging.py` (S21 to S23),
+- `tools/break_once/cases/runtime.py` (R1 to R21), `cases/staging.py` (S21 to S23),
   `cases/arcpy_session.py` (R6, X2 to X4).
 - Records: `TASKS.md` T2.13, T2.14, new T2.15 and T3.9; `DECISIONS.md` A29 moved note,
   B37 note; `02-runtime.md` §4.2 and §4.3; `03-architecture.md` §4.2, §4.4, §4.5;
   `docs/terminology.md` rows `stage entry`, `local runner`, `settings`;
   `project_tree.md` §4; `docs/user_guide/scratch.md` status and the TARGET notes.
+- By explicit request: `docs/contributing/testing.md` lines 94 to 96 now say a bare run
+  skips because ArcPy is not installed, which is what `find_spec` answers, and
+  `pyproject.toml`'s marker description says the marked tests run only in the project
+  image (ADR-0018 AR-R10) instead of under an ArcGIS Pro Python environment.
 
 ## Departures from the template and the plan, and why
 
@@ -155,10 +161,13 @@ whether each line of the exception's text occurs exactly once among `tool_messag
 which is the new drain rule; on a failure the assertion prints the messages.
 
 A run of the pod entry itself in the image needs a writable mount for the roots, since the
-documented command mounts the repository read-only; for a stage with no inputs:
+documented command mounts the repository read-only. The mount is a directory outside the
+working tree, so the run leaves nothing untracked in the repository; for a stage with no
+inputs:
 
 ```
-docker run --rm -v "$PWD":/work:ro -v "$PWD/.probe":/data -w /work \
+PROBE_DATA="${TMPDIR:-/tmp}/ag-probe" && mkdir -p "$PROBE_DATA" && \
+docker run --rm -v "$PWD":/work:ro -v "$PROBE_DATA":/data -w /work \
   -e PYTHONPATH=/work/src -e AG_SCRATCH_ROOT=/data/scratch -e AG_KEEP_SCRATCH=false \
   -e AG_RUN_ID=probe -e AG_PAYLOAD_ROOT=/data/payloads -e AG_RUN_SCRATCH_ROOT=/data/run_scratch \
   ghcr.io/kartverket/arcpy-linux:12.1 python -m ag.runtime.pod_entry --stage <module:STAGE>
@@ -171,10 +180,17 @@ first that does.
 
 ## Observations, not decided here
 
-- `pyproject.toml`'s marker description still says "runs under an ArcGIS Pro Python
-  environment", which ADR-0018 AR-R10 rules out; the file needs an explicit request.
-- `docs/contributing/testing.md` lines 94 to 96 describe the import error as the skip
-  reason, which `find_spec` no longer gives; presented as a per-item change, not applied.
+- The legacy fan-in, `custom_tools/general_tools/pvc_fan_in.py` lines 6 to 8, imports
+  `xml.parsers.expat` before `arcpy`, with the comment that ArcPy loads an older expat
+  incompatible with the MinIO client, so expat must load first or an S3 call be made
+  first. The architect observes the order still matters, 2026-12-04. `open_session` is
+  now the process's first engine import (ADR-0018 AR-D27), so when `pod_entry` composes
+  the object-store `ArchiveClient` (`adapters/storage/s3.py`, `implementation_plan.md`
+  slice 5; no task row owns it yet) that client's module, and with it expat, must be
+  imported before `open_session` runs: a constraint on the composition order in
+  `runtime/pod_entry.py`, to be carried onto the task that lands the adapter. Patching the
+  expat module in the image was considered and not taken, since what ArcPy uses that
+  module for is unknown.
 - T2.14's doc migration into `tools/engine/__init__.py` and `docs/contributing/testing.md`
   (cite AR-D27 for why the module form is a fallback) is not done: both need an explicit
   request.
@@ -197,7 +213,7 @@ Full check: `uv run --locked --extra dev pre-commit run --all-files`, 2026-12-03
 - `import contracts (.importlinter)`: Passed (`Contracts: 24 kept, 0 broken.`).
 - `source scans`: Passed.
 - `pytest -m "not arcpy"`: Passed (`823 passed, 59 deselected`).
-- `break-it-once case tables`: Passed (`247 cases in 11 set(s); needles match, targets collect`).
+- `break-it-once case tables`: Passed (`248 cases in 11 set(s); needles match, targets collect`).
 - `design record consistency`: Passed (`all checks passed`).
 - `terminology anchors and headwords`: Passed (`all terminology checks passed`).
 
@@ -217,6 +233,11 @@ staging `62 passed`, arcpy_session `275 passed`. Every new case failed as expect
   R12 (`_supply`'s error class); R13 (a supplier dropped, caught by the walk); R14 and R15
   (the root's lifetime); R16 (`fill_context`); R17 (row 18, output above); R18 and R19
   (the filesystem client's scheme refusal and replacement); R20 (the local runner's flag).
+  R21 (the string check moved below the import), added 2026-12-04 and run with the set
+  alone: `21 cases, 0 unexpected`, runtime `194 passed` after the restore. Its five
+  targets failed with `resolve reached the import of ...` naming each refused module,
+  which the meta path recorder it replaces could not have seen: every one was already in
+  `sys.modules`.
 - staging S21 (manifest not written), S22 (policy ignored), S23 (manifest path moved).
 - arcpy_session R6 (exception text drained twice), X2 (refusal removed), X3 (added names
   kept), X4 (rebound names kept).
