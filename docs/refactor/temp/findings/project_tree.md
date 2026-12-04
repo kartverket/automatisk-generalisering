@@ -359,8 +359,9 @@ derived points, proximity; plus collapse (`dissolve`, `buffer_dissolve`) and ras
 ## 4. The fake adapter and the conformance suite
 
 **The fake ships in `src`, at `ag/adapters/fakes/memory/`.** It is not test support, for three
-reasons. Editing happens in WSL where no ArcPy exists, so `python -m ag.runtime.local --adapter
-fake` is how a developer runs a stage's declarations and port-call sequence while writing it.
+reasons. Editing happens in WSL where no ArcPy exists, so `python -m ag.runtime.local --stage
+module:STAGE --root DIR`, which composes the fake, is how a developer runs a stage's
+declarations and port-call sequence while writing it.
 The K-invariance harness and a dry run of a whole pipeline are driving adapters in
 03-architecture §4.5's sense, not tests. And 03-architecture §7 already places `fakes/` under
 `adapters/`.
@@ -378,9 +379,9 @@ from computing geometry.
 **The guard is an import contract, not a settings check.** `ag.adapters.fakes` is `protected`
 with `ag.runtime.local` as its only allowed importer (§6 row 18). `runtime/compose.py`, the pod
 entry points and the orchestrator therefore cannot construct the fake at all, and
-`runtime/env.py`'s `Settings` has no adapter value that names it: the local runner's
-`--adapter fake` is a flag of that one module. Tests and `tools/` sit outside the root package
-and import it freely. No check is kept in `env.py`.
+`runtime/env.py`'s `Settings` has no adapter value that names it: the local runner composes
+the fake and has no adapter flag. Tests and `tools/` sit outside the root package and import
+it freely. No check is kept in `env.py`.
 
 **Imports by string: one sanctioned site, and it is constrained.** A contract sees only static
 imports, so three things close the rest:
@@ -409,20 +410,20 @@ resolves a reference and calls it; tests import the fixture and call the functio
 **How `runtime/local.py` gives the fake to `runtime/compose.py`.** `compose.py` cannot import
 the fake, so it never selects an adapter by name. Its interface is instances in, `Toolbox` out:
 
-- `compose.build_toolbox(*, ports: PortSet, settings: Settings) -> Toolbox`, where `PortSet` is
-  a small frozen dataclass in `compose.py` holding `geometry: GeometryOps`, `table: TableOps`,
-  `cartographic: CartographicOps`, `graph: GraphOps` and `capabilities: AdapterCapabilities`,
-  every field typed by its Protocol. This function is the whole composition: it wraps the three
-  handle-bearing ports in the lineage facade, reads the capability record, and assembles the
-  `Toolbox`. It exists once.
-- `compose.arcpy_ports(settings) -> PortSet` builds the ArcPy session and the ArcPy port
-  classes (importing the adapter lazily, so `compose` stays importable without the engine).
-- A pod entry point calls `build_toolbox(ports=arcpy_ports(settings), ...)`. There is no
-  selection in a pod: one engine in this pass.
-- `runtime/local.py` builds a `PortSet` either from `compose.arcpy_ports` or, for
-  `--adapter fake`, from a `MemoryStore` and the fake's four port classes, and passes it to the
-  same `build_toolbox`. So the only thing `local.py` adds is the choice, and nothing about the
-  composition is duplicated. The `adapter` fixture in `tests/support/` does the same for tests.
+- `compose.build_toolbox(*, ports: PortSet) -> Toolbox`, where `PortSet` is a small frozen
+  dataclass in `compose.py` holding `geometry: GeometryOps`, `table: TableOps`,
+  `cartographic: CartographicOps` and `graph: GraphOps`, every field typed by its Protocol.
+  This function is the whole composition and exists once; the lineage facade's wrapping of
+  the three handle-bearing ports and the read of the capability record join it with the
+  facade (slice 2a).
+- `compose.arcpy_ports() -> PortSet` builds the ArcPy session and the ArcPy port classes; the
+  adapter modules import without the engine, so `compose` stays importable without it.
+- A pod entry point calls `build_toolbox(ports=arcpy_ports())`. There is no selection in a
+  pod: one engine in this pass.
+- `runtime/local.py` builds a `PortSet` from a `MemoryStore` and the fake's port classes and
+  passes it to the same `build_toolbox`. So the only thing `local.py` adds is the fake, and
+  nothing about the composition is duplicated. The `adapter` fixture in `tests/conformance/`
+  does the same for tests.
 
 This is the shape `stage_entry.run_operations` already argues for (the `Toolbox` is a parameter
 so a harness can drive it with fakes); the rule extends it one level up.

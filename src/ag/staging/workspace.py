@@ -5,8 +5,8 @@ What: `FORMAT`, the one format a pod's workspaces take; `legal_name`, the charac
 name may use; `full_name` and `render_trail`, a scope trail and leaf as one layer name,
 shortened to the layer limit when it is over; `name_digest`, the digest a shortened name
 carries; `render_identity`, a stage or call identity as a path-safe stem;
-`workspace_path`, `loose_files_path` and `join`, the three spellings of a path under the
-scratch root; and the limits, each declared once with its evidence beside it.
+`workspace_path`, `loose_files_path`, `manifest_path` and `join`, the spellings of a path
+under the scratch root; and the limits, each declared once with its evidence beside it.
 
 How: every name passes one of two join points, `workspace_path` for a workspace stem and
 `join` for a layer, and each checks legality there. A workspace name has one bound,
@@ -95,6 +95,9 @@ LOOSE_FILE_NAME_ROOM = (
 )
 """What a file in the loose-files directory may be named when that directory's name is
 at its longest; the method that hands out loose-file paths checks each against it."""
+
+MANIFEST_FILE_NAME = "manifest.json"
+"""The manifest's file name at the scratch root; the dump ships it beside the workspaces."""
 
 LAYER_SEPARATOR = "__"
 """Joins a trail's segments into a layer name. A segment holds single underscores only
@@ -219,6 +222,14 @@ def loose_files_path(workspace: str, /) -> str:
     """The directory beside `workspace` for files a geodatabase cannot hold: the
     workspace path without its suffix, so it is bounded by the same check."""
     return workspace.removesuffix(FORMAT.suffix)
+
+
+def manifest_path(root: str, /) -> str:
+    """Where the manifest sits: at the root, under `MANIFEST_FILE_NAME`. The one path
+    under the root that is not a workspace or a loose file, so `legal_name` does not apply:
+    the name is a constant, not rendered from anything, and a fixed ASCII name with one dot
+    opens on Linux and on Windows, which is what the rule is for."""
+    return posixpath.join(root, MANIFEST_FILE_NAME)
 
 
 def join(workspace: str, layer: str) -> str:

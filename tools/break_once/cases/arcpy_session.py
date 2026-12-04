@@ -1,5 +1,6 @@
-"""Cases for the ArcPy session: the guard, the drain, the environment, the scan rule
-that keeps engine access in the session module, and the constrained stub.
+"""Cases for the ArcPy session: the guard, the drain, the environment, the containment
+of the engine's import, the scan rule that keeps engine access in the session module,
+and the constrained stub.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ TOOLS = "tools/engine/__init__.py"
 SCANNER = "tools/scan_sources.py"
 STUB = "stubs/arcpy_constrained/arcpy/__init__.pyi"
 T_SESSION = "tests/unit/adapters/arcpy/test_session.py"
+T_OPEN = "tests/unit/adapters/arcpy/test_open_session.py"
 T_SCANS = "tests/static/test_source_scans.py"
 T_STUB = "tests/static/test_arcpy_stub.py"
 
@@ -195,6 +197,51 @@ CASES: tuple[Case, ...] = (
         tests_in(
             T_SESSION, "test_a_runtime_error_inside_the_guard_carries_no_stale_buffer"
         ),
+    ),
+    Case(
+        "R6",
+        "the exception's text drained twice",
+        SESSION,
+        (
+            (
+                "                lines = _lines(self._engine.GetMessages())\n",
+                "                lines = (*lines, *_lines(self._engine.GetMessages()))\n",
+            ),
+        ),
+        tests_in(
+            T_SESSION, "test_a_tool_failure_carries_the_tool_and_the_drained_lines"
+        ),
+    ),
+    Case(
+        "X2",
+        "the refusal of an engine already imported removed",
+        SESSION,
+        (("    if ENGINE_MODULE in sys.modules:\n", "    if False:\n"),),
+        tests_in(T_OPEN, "test_refuses_when_the_engine_is_already_imported"),
+    ),
+    Case(
+        "X3",
+        "a name the import added left in __main__",
+        SESSION,
+        (
+            (
+                "        if name not in before:\n            del namespace[name]\n",
+                "        if False:\n            del namespace[name]\n",
+            ),
+        ),
+        tests_in(T_OPEN, "test_a_name_the_import_added_is_gone"),
+    ),
+    Case(
+        "X4",
+        "a name the import rebound left rebound",
+        SESSION,
+        (
+            (
+                "        if namespace.get(name, _ABSENT) is not value:\n",
+                "        if False:\n",
+            ),
+        ),
+        tests_in(T_OPEN, "test_a_name_bound_before_is_the_same_object_after"),
     ),
     Case(
         "E1",

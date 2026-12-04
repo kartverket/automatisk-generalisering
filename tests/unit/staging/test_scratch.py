@@ -24,6 +24,7 @@ from ag.staging.workspace import (
     FORMAT,
     LAYER_NAME_LIMIT,
     LAYER_SEPARATOR,
+    MANIFEST_FILE_NAME,
     Digest,
     name_digest,
 )
@@ -67,6 +68,18 @@ def test_create_workspaces_creates_each_workspace_and_the_loose_files_directory(
     assert all(store.is_workspace(path) for path in workspaces)
     assert os.path.isdir(made.loose_files())
     assert made.loose_files() == made.stage_workspace().removesuffix(FORMAT.suffix)
+
+
+def test_the_manager_names_its_root_stage_pod_stem_and_manifest(tmp_path: Path) -> None:
+    made = manager(tmp_path)
+
+    assert made.root == str(tmp_path)
+    assert made.stage == STAGE
+    assert made.pod_stem == "pod00003"
+    assert made.manifest_path() == os.path.join(str(tmp_path), MANIFEST_FILE_NAME)
+    assert os.path.dirname(made.manifest_path()) == os.path.dirname(
+        made.stage_workspace()
+    )
 
 
 def test_workspace_names_carry_the_rendered_identity_and_the_pod_stem(

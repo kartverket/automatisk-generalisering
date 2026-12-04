@@ -3,7 +3,10 @@
 What: `FakeEngine`, a `ModuleType` that the unit tests install as `arcpy` through
 `sys.modules` and hand to the session, so the group modules and the session see one
 engine; `FakeDataset`, what it holds per path; `seed`, which writes an engine-neutral
-case to it with the port's field types mapped to the engine's names.
+case to it with the port's field types mapped to the engine's names; `engine_import`,
+under which `import arcpy` serves a `FakeEngine` through a meta path finder and writes
+into `__main__` what the engine's import writes, so `open_session` runs end to end
+without the engine and the process is left as it was.
 
 How: rows are dicts keyed by field name and by the adapter's two cursor tokens, which
 are imported, as the engine's type, data-type and shape-type names are, each the
@@ -26,11 +29,20 @@ or geometry; the engine's behaviour is the marked run's to confirm.
 
 from __future__ import annotations
 
+import datetime
+import importlib.abc
+import importlib.machinery
+import importlib.util
+import math
+import sys
+import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from types import ModuleType, SimpleNamespace, TracebackType
 from typing import Self
 
+from ag.adapters.arcpy.session import MAIN_MODULE
 from ag.adapters.arcpy.support.dataset_schema import (
     DATA_TYPES,
     FIELD_TYPES,
@@ -445,3 +457,81 @@ def seed(
         dataset.rows.append(values)
     engine.datasets[path] = dataset
     return dataset
+
+
+ENGINE_ADDS: Mapping[str, object] = {
+    "math": math,
+    "numpy": SimpleNamespace(),
+    "sys": sys,
+    "time": time,
+}
+"""What the engine's import adds to `__main__`, as the timing run recorded it; `numpy` is a
+stand-in object, since the fake has no numpy to add."""
+
+ENGINE_REBINDS: Mapping[str, object] = {"datetime": datetime}
+"""What the engine's import rebinds in `__main__`: `datetime` to the module."""
+
+
+class _FakeEngineLoader(importlib.abc.Loader):
+    """Serves one `FakeEngine` as the module and writes into `__main__` as the engine does."""
+
+    def __init__(self, engine: FakeEngine, *, main: dict[str, object]) -> None:
+        self._engine = engine
+        self._main = main
+
+    def create_module(self, spec: importlib.machinery.ModuleSpec) -> ModuleType | None:
+        return self._engine
+
+    def exec_module(self, module: ModuleType) -> None:
+        self._main.update(ENGINE_ADDS)
+        self._main.update(ENGINE_REBINDS)
+        self._main[module.__name__] = module
+
+
+class _FakeEngineFinder(importlib.abc.MetaPathFinder):
+    """Answers `import arcpy` with the fake; every other name passes to the next finder."""
+
+    def __init__(self, engine: FakeEngine, *, main: dict[str, object]) -> None:
+        self._engine = engine
+        self._main = main
+
+    def find_spec(
+        self,
+        fullname: str,
+        path: Sequence[str] | None,
+        target: ModuleType | None = None,
+    ) -> importlib.machinery.ModuleSpec | None:
+        if fullname != self._engine.__name__:
+            return None
+        return importlib.util.spec_from_loader(
+            fullname, _FakeEngineLoader(self._engine, main=self._main)
+        )
+
+
+_ABSENT = object()
+
+
+@contextmanager
+def engine_import(engine: FakeEngine) -> Iterator[None]:
+    """`import arcpy` serves `engine` and writes into `__main__` as the engine's import
+    does. On exit `sys.modules` and `__main__` are as they were, whatever the body did,
+    so a test of `open_session` leaves the process clean even when the session fails."""
+    main = vars(sys.modules[MAIN_MODULE])
+    main_before = dict(main)
+    module_before = sys.modules.get(engine.__name__)
+    finder = _FakeEngineFinder(engine, main=main)
+    sys.meta_path.insert(0, finder)
+    try:
+        yield
+    finally:
+        sys.meta_path.remove(finder)
+        for name in list(main):
+            if name not in main_before:
+                del main[name]
+        for name, value in main_before.items():
+            if main.get(name, _ABSENT) is not value:
+                main[name] = value
+        if module_before is None:
+            sys.modules.pop(engine.__name__, None)
+        else:
+            sys.modules[engine.__name__] = module_before
