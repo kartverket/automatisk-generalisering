@@ -188,7 +188,8 @@ first that does.
   the object-store `ArchiveClient` (`adapters/storage/s3.py`, `implementation_plan.md`
   slice 5; no task row owns it yet) that client's module, and with it expat, must be
   imported before `open_session` runs: a constraint on the composition order in
-  `runtime/pod_entry.py`, to be carried onto the task that lands the adapter. Patching the
+  `runtime/pod_entry.py`, recorded on the plan's slice 5 entry (`implementation_plan.md`
+  §2.2, the bullet after `adapters/storage/s3.py`). Patching the
   expat module in the image was considered and not taken, since what ArcPy uses that
   module for is unknown.
 - T2.14's doc migration into `tools/engine/__init__.py` and `docs/contributing/testing.md`
