@@ -847,6 +847,9 @@ small. The risk that partitioning is wrong is measured by the legacy track (T1.4
   `stage_down`/`stage_up` with pack and unpack after handle release at the stage boundary only;
   `core/planning.py`'s `build_run_plan`, with no environment on the plan or its stages, and
   `selection.check_upstream_available`.
+- Composition order in `pod_entry.py`: the S3 client's module is imported before
+  `open_session`, because ArcPy's import loads an expat the MinIO client cannot use (legacy
+  `pvc_fan_in.py` lines 6 to 10; evidence `slice_1c_stage_entry_evidence.md`).
 - The dispatch adapters behind `ClusterClient` (ADR-0018 AR-D26): local processes first, then
   Kubernetes Jobs on SKIP, batch/v1 Indexed Jobs mounting the transfer volume by claim name,
   with per-pod local disk as a job-spec setting; the kubernetes client and a row 8 entry in
@@ -956,7 +959,7 @@ geometry-validation stream needs first.
 | 2b | the 904-unmatched diagnostic; the proximity second pass; goldens on the image (T4.11 case 1b) | B17's closing wording in the docstring |
 | 3 | `observability/` (03-architecture §6 is a complete spec); T3.5's upload; the real-data K = 1 run and its report | session, sweeps, pipe, B10 |
 | 4 | everything (one method per task) | reviewing against the guide; B11 if `displace_features` comes up; B2's verdict |
-| 5 | the S3 adapter; pack and unpack at the stage boundary; the K-invariance harness runner; T5.3, T5.4 | fan-out ownership, ingest, dispatch and both its adapters, the transfer volume's lifecycle (T3.8), log merge, completeness |
+| 5 | the S3 adapter (Task D, §3.1); pack and unpack at the stage boundary; the K-invariance harness runner; T5.3, T5.4 | fan-out ownership, ingest, dispatch and both its adapters, the transfer volume's lifecycle (T3.8), log merge, completeness |
 | 6 | the second and later stages once the first is a recipe; `sources.py`/`products.py` transcription from `data_orchestrator` and `file_manager`; the arcpy call-site inventory per stage | the first stage; the split of constants |
 
 **Who reviews the legacy track while it runs beside slices 0 to 3.** The two developers review
@@ -1029,6 +1032,42 @@ Queue behind Task C, in order. **First, because slice 3 starts when they have me
 and `densify` (`GeometryOps`), then `simplify` (`CartographicOps`, main output; see slice 3).**
 Then T2.7, T2.5, `normalize_layer_name`, `copy`, `map_fields` (the B9(d) case), T2.6, the
 `networkx` adapter, then the remaining `MANY + MINT` methods.
+
+**Task D: the object-store `ArchiveClient`, `adapters/storage/s3.py`.**
+**Starts when every one of these has merged or been decided; until then it cannot be written
+or tested.** (1) `minio` added to `pyproject.toml` and `uv.lock`: the architect's, since no
+agent adds a dependency. (2) The store's settings in `runtime/env.py` (§7.1): endpoint, access
+key and secret key as typed fields of `Settings`, and how the credentials reach the pod;
+`env.py` is the only environment reader and §3 gives settings to the architect. (3) How a store
+client is tested, since no test today reaches a network service and neither the sandbox nor CI
+can: a fake store in-process, a store container in CI, or a run in the image against a test
+endpoint the architect runs. A store test in the image runs in its own process, or imports
+`minio` before anything imports the engine, because the engine's import loads an expat the
+MinIO client cannot use (the slice 5 bullet on composition order, §2.2). (4) Files only, or
+trees by key prefix. ADR-0018 AR-R11 packs one object per transfer directory before the stage
+boundary, but two callers hand the port directories: `staging/transfer.py`'s `dump_scratch`
+uploads every entry of the scratch root, workspaces among them, and ADR-0018 AR-D18 sends
+archived logs through the port. The lift source handles trees by key prefix. A files-only
+client means no `s3://` location may be given to the dump or to the logs; the port docstring
+says which. (5) The `PortError` member a MinIO exception is wrapped in, so no `minio`
+exception escapes the adapter.
+Files: `src/ag/adapters/storage/s3.py`, `tests/unit/adapters/storage/test_s3.py` or the
+conformance module (3) decides, break-once cases under `tools/break_once/cases/`, and the
+narrowing of `.importlinter` row 8's ignore line from `ag.adapters.** -> minio` to
+`ag.adapters.storage.s3 -> minio` with its break-once case; the case files and `.importlinter`
+are explicit requests. Lift source
+`temp_skip_folder/core/infrastructure/archive/scality_client.py`: the `fput_object`,
+`fget_object` and `list_objects` calls carry; the `DataRef` read/write, the local fallback and
+the `/tmp` defaults do not. Stays the architect's: the dependency, the settings and credential
+path, the store itself, and composing the client into `pod_entry` behind the Location form
+with the S3 module imported before `open_session` (slice 5, §2.2).
+Acceptance against the `ArchiveClient` contract: upload then download of a file at an
+`s3://bucket/key` location round-trips byte for byte, and of a tree if (4) allows trees;
+upload to an existing key replaces it; download of a missing key, and a location without the
+`s3://` scheme, are `PortContractError`; a store failure arrives as the member (5) names;
+row 8 holds with the narrowed line. One to two days once (1) to (5) hold.
+The architect may hand this task off, possibly together with setting up the object store;
+what that bundle covers is not yet stated.
 
 ---
 
