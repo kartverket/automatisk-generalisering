@@ -422,7 +422,15 @@ author's choice.
 **The manager names, the port creates.** `create_workspaces` creates the stage workspace and one
 workspace per call through `TableOps.create_workspace` on the toolbox the runtime hands it, so
 staging imports no engine (A5.7), and makes the loose-files directory itself; a taken path is
-refused, never reused.
+refused, never reused. The manager also names the manifest's path, at the root beside the
+workspaces, the one path under the root that is neither a workspace nor a loose file.
+
+**The stage entry binds one scope per call.** `runtime/stage_entry.py` materialises every
+declared handle once, creates the workspaces, checks the stage inputs are present, and hands
+each call one `ScratchScope` from `scope_for` with the call identity as its namespace and one
+materialiser, so two calls of one operation get two workspaces and two sets of internal handles
+(A29). After each operation it asks `TableOps.exists` and `data_type_of` for every declared
+output and raises `OutputMissing` naming the call.
 
 **Repeated scope labels auto-index** (`build_topology`, `build_topology_2`), because the same
 helper is legitimately called twice. First occurrence unnumbered. A repeated *leaf* name within
@@ -455,6 +463,16 @@ The same argument covers payloads and stage outputs, which is why it is stated o
 Keep per-pod workspaces separate rather than merging: knowing which partition misbehaved is
 most of the diagnostic value. Ship the trail manifest alongside, and share a prefix with the
 run metadata so one download gets counts, timings, drift, and the features they describe.
+
+**How the dump runs.** `staging/transfer.dump_scratch` writes the manifest as JSON at the
+manager's manifest path first, keyed by issued path with each entry's call, trail, leaf and
+digest window, then uploads every entry of the scratch root through `ArchiveClient`, one
+upload per entry, to `scratch_dump_location`: the run-scratch root, the run id, the stage's
+qualified name, `_scratch` and the pod stem. A geodatabase crosses as the directory tree it
+is; nothing is packed in the pod, since packing belongs to a client over an object store. The
+filesystem client replaces a destination that exists, so a retried attempt leaves the later
+dump. The dump runs whether the operations succeeded or failed, under `ScratchDumpPolicy`,
+and the stage entry deletes the root afterwards unless the settings keep it.
 
 A dump opens on Windows without an exporter: every name and path in it meets A34's rules, which
 [§4.2](#42-scratch-workspaces-and-naming) states.

@@ -3,7 +3,9 @@
 What: the environment is applied once on construction, reads back as applied, and a
 failure there is an `EngineError`; a tool resolves by dotted name and passes keyword arguments and its result
 through; a tool failure and a guarded engine failure leave as `EngineError` from the
-original, with the tool and its messages; the buffer is drained on the vendor class only;
+original, with the tool and its messages; the buffer is drained on the vendor class only,
+and then it is the messages, since it holds the exception's text already; on the two
+exact classes the exception's text is the one message;
 an exact `OSError` is wrapped as an exact `RuntimeError` is; an `AgError`, an adapter
 defect and a subclass of either pass through (ADR-0018 AR-D23). Blank message lines are dropped on both paths.
 
@@ -188,7 +190,7 @@ def test_a_tool_failure_carries_the_tool_and_the_drained_lines() -> None:
 
     assert str(info.value) == "arcpy: management.Delete failed: boom"
     assert info.value.context.tool == "management.Delete"
-    assert info.value.context.tool_messages == ("boom", "ERROR 000732: x", "Failed")
+    assert info.value.context.tool_messages == ("ERROR 000732: x", "Failed")
 
 
 def test_a_misspelt_tool_raises_attribute_error() -> None:
@@ -224,7 +226,7 @@ def test_a_vendor_failure_in_the_guard_is_an_engine_error_from_the_original() ->
 
     assert info.value.__cause__ is failure
     assert info.value.context.tool == "cursor"
-    assert info.value.context.tool_messages == ("bad", "cursor said")
+    assert info.value.context.tool_messages == ("cursor said",)
 
 
 def test_a_runtime_error_inside_the_guard_carries_no_stale_buffer() -> None:

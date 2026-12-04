@@ -1810,8 +1810,12 @@ and `runtime/stage_entry.py` (slice 1c); `02-runtime.md` §4.2.
 > stage's qualified name, `CALL_SEPARATOR` and the short name, numbered on repeats, and
 > construction refuses two functions sharing a short name, naming both, and one call
 > object listed twice; the `Stage` docstring holds the rule, and `CallIdentity` in
-> `core/types.py` is its transparent alias. The stage entry point's binding is still to
-> land in `runtime/stage_entry.py`.
+> `core/types.py` is its transparent alias.
+
+> *Moved 2026-12-03.* The stage entry binds one scope and one materialiser per call in
+> `runtime/stage_entry.py`, through `ScratchFileManager.scope_for` with the call identity
+> as the namespace. The item now lives in the `Stage` docstring in `core/pipeline.py`, the
+> `staging/scratch.py` docstring and `02-runtime.md` §4.2.
 
 ## A30. Break-it-once evidence is reproducible and scoped
 
@@ -2859,9 +2863,13 @@ in `core/` carries all four, and what it renders to in each place.
 > as `<scale>/<object>/<name>` and `Stage.call_identities()` renders a call as
 > `<stage>:<short>`, `<stage>:<short>_2` on repeats; both are `str`, the latter under the
 > transparent alias `CallIdentity`. The scratch manager renders both into workspace names.
-> Two consumers of the stage's identity are not written: the location of the scratch dump
-> and the stage's tree on the transfer volume (ADR-0021 ST-D26). Reopen when the second
-> of those is written, with all four renderings in hand.
+> Two consumers of the stage's identity were not written at the time: the location of
+> the scratch dump and the stage's tree on the transfer volume (ADR-0021 ST-D26).
+
+> *Noted 2026-12-03 with the stage entry.* `core/locations.scratch_dump_location` takes
+> the stage's qualified name as an opaque string and the pod stem the manager renders,
+> and introduces no typed identity. The stage's tree on the transfer volume is the one
+> consumer not written. Reopen when it is, with all four renderings in hand.
 
 **B38. Attribute indexes and the internal file name length.** Opened 2026-11-26 with the
 scratch manager. The workspace-name bound rests on the longest file the engine writes

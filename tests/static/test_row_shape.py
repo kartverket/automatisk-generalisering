@@ -45,11 +45,13 @@ OUTSIDE_THE_GRAMMAR: frozenset[str] = frozenset(
         "TableOps.exists",
         "TableOps.data_type_of",
         "TableOps.create_workspace",
+        "ArchiveClient.upload",
+        "ArchiveClient.download",
     }
 )
-"""Methods outside the grammar: they write no handle, a query that returns values or
-the creation of a workspace. Listed, not inferred, so an output that lost its marker
-cannot pass as one of them. ADR-0017 RS-D12."""
+"""Methods outside the grammar: they write no handle, a query that returns values, the
+creation of a workspace or a transport between a local path and a location. Listed, not
+inferred, so an output that lost its marker cannot pass as one of them. ADR-0017 RS-D12."""
 
 RULES = (
     "out-without-row",

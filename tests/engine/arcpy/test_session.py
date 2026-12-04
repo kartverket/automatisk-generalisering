@@ -49,6 +49,9 @@ def test_a_tool_failure_after_a_success_carries_its_own_messages(pro: Pro) -> No
     messages = caught.value.context.tool_messages
     assert any("ERROR" in line for line in messages), messages
     assert not any("first_table" in line for line in messages), messages
+    for line in str(caught.value.__cause__).splitlines():
+        if line.strip():
+            assert messages.count(line) == 1, (line, messages)
 
 
 def test_the_environment_reads_back_as_applied(pro: Pro) -> None:

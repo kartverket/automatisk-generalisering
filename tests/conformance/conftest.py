@@ -118,11 +118,12 @@ def _arcpy(directory: Path) -> Adapter:
     """The ArcPy adapter on a fresh file geodatabase under `directory`."""
     from ag.adapters.arcpy import capabilities as arcpy_capabilities
     from ag.adapters.arcpy.geometry_ops import ArcpyGeometryOps
-    from ag.adapters.arcpy.session import ArcpySession, open_session
+    from ag.adapters.arcpy.session import ArcpySession
     from ag.adapters.arcpy.table_ops import ArcpyTableOps
     from ag.adapters.arcpy.table_ops.catalog import FILE_GDB_TOOL
     from tests.support import gdb_cases
     from tests.support.arcpy import gdb
+    from tests.support.arcpy.session import shared_session
 
     @dataclass(frozen=True)
     class Arcpy:
@@ -168,7 +169,7 @@ def _arcpy(directory: Path) -> Adapter:
         def workspace_tool(self) -> str:
             return FILE_GDB_TOOL
 
-    session = open_session()
+    session = shared_session()
     workspace = gdb.file_gdb(session, directory=str(directory), name="conformance")
     return Arcpy(session=session, workspace=workspace)
 
