@@ -179,7 +179,7 @@ extraPaths = ["tools", "src"]
 # run skips marked tests, and `-m arcpy` fails the session instead of reporting green.
 [tool.pytest.ini_options]
 markers = [
-    "arcpy: needs ArcPy; runs under an ArcGIS Pro Python environment. Skipped when ArcPy is absent; with `-m arcpy` and no ArcPy the session fails.",
+    "arcpy: needs ArcPy; runs only in the project image (ADR-0018 AR-R10). Skipped when ArcPy is not installed; with `-m arcpy` and no ArcPy the session fails.",
 ]
 testpaths = [
     "tests/unit",

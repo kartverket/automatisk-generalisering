@@ -1,12 +1,10 @@
-"""`stage_ref.resolve`: the refusals before the import, checked with a finder that
-records any import attempt; the refusals after it; and the one accepted form.
+"""`stage_ref.resolve`: the refusals before the import, checked with the import replaced
+by one that fails the test; the refusals after it; and the one accepted form.
 """
 
 from __future__ import annotations
 
 import sys
-from collections.abc import Sequence
-from importlib.machinery import ModuleSpec
 from types import ModuleType
 
 import pytest
@@ -20,27 +18,18 @@ PROBE_MODULE = f"{stage_ref.ALLOWED_PREFIX}pipelines.probe"
 """A module name under the allowed prefix; the tests put a synthetic module there."""
 
 
-class Recorder:
-    """A meta path finder that records every name the import system asks it for."""
-
-    def __init__(self) -> None:
-        self.names: list[str] = []
-
-    def find_spec(
-        self,
-        fullname: str,
-        path: Sequence[str] | None,
-        target: ModuleType | None = None,
-    ) -> ModuleSpec | None:
-        self.names.append(fullname)
-        return None
-
-
 @pytest.fixture
-def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
-    found = Recorder()
-    monkeypatch.setattr(sys, "meta_path", [found, *sys.meta_path])
-    return found
+def no_import(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Replaces the import where `resolve` reaches it with one that fails the test.
+
+    A meta path finder would not do: the import system asks it only for a module not yet
+    in `sys.modules`, and the refused modules the tests name are already loaded.
+    """
+
+    def refuse(name: str, package: str | None = None) -> ModuleType:
+        raise AssertionError(f"resolve reached the import of {name!r}")
+
+    monkeypatch.setattr(stage_ref, stage_ref.import_module.__name__, refuse)
 
 
 @pytest.fixture
@@ -72,13 +61,10 @@ def probe(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
         pytest.param(":STAGE", "form", id="no-module"),
     ],
 )
-def test_a_refused_reference_imports_nothing(
-    recorder: Recorder, reference: str, why: str
-) -> None:
+@pytest.mark.usefixtures(no_import.__name__)
+def test_a_refused_reference_imports_nothing(reference: str, why: str) -> None:
     with pytest.raises(StageRunError, match=why):
         stage_ref.resolve(reference)
-
-    assert recorder.names == []
 
 
 def test_the_prefix_check_carries_the_trailing_dot() -> None:

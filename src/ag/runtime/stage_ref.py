@@ -19,7 +19,7 @@ module, the fake adapter included, past every import contract; the static scan h
 
 from __future__ import annotations
 
-import importlib
+from importlib import import_module
 
 import ag.adapters
 import ag.generalization
@@ -52,7 +52,7 @@ def resolve(reference: str) -> Stage:
             f"module{REFERENCE_SEPARATOR}STAGE."
         )
     _check_module_name(module_name, reference=reference)
-    module = importlib.import_module(module_name)
+    module = import_module(module_name)
     _check_module_name(module.__name__, reference=reference)
     found = getattr(module, attribute, _MISSING)
     if found is _MISSING:

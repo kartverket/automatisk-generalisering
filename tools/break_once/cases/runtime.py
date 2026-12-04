@@ -245,6 +245,27 @@ CASES: tuple[Case, ...] = (
         ),
         tests_in(T_LOCAL, "test_keep_scratch_keeps_the_root"),
     ),
+    Case(
+        "R21",
+        "the module name checked only after the import",
+        STAGE_REF,
+        (
+            (
+                "    _check_module_name(module_name, reference=reference)\n"
+                "    module = import_module(module_name)\n",
+                "    module = import_module(module_name)\n"
+                "    _check_module_name(module_name, reference=reference)\n",
+            ),
+        ),
+        tests_in(
+            T_STAGE_REF,
+            "test_a_refused_reference_imports_nothing[outside]",
+            "test_a_refused_reference_imports_nothing[package-itself]",
+            "test_a_refused_reference_imports_nothing[sibling-prefix]",
+            "test_a_refused_reference_imports_nothing[fakes]",
+            "test_a_refused_reference_imports_nothing[runtime]",
+        ),
+    ),
 )
 
 SUITE: tuple[str, ...] = (
