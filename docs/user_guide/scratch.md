@@ -1,8 +1,6 @@
 # Scratch space in operations
 
-**Status:** CURRENT, except the paragraphs marked TARGET: the stage entry point does not yet
-bind a scope to each call; until it does, a scope comes from
-`ScratchFileManager.scope_for(call)`.
+**Status:** CURRENT.
 
 Every code sample on this page is run by
 [`tests/unit/docs/test_scratch_user_guide.py`](../../tests/unit/docs/test_scratch_user_guide.py)
@@ -330,8 +328,9 @@ def partition_pod(
 
 ### A minimal operation
 
-*TARGET: the runtime will inject `scratch`; the stage entry point does not yet bind a scope
-to each call, so the guide's test calls the body with a scope from `scope_for(call)`.*
+The runtime injects `scratch`: the stage entry binds one scope to each call through
+`ScratchFileManager.scope_for(call)`, which is also what the guide's test calls each body
+with.
 
 One intermediate, written by one port and read by the next.
 
@@ -357,8 +356,6 @@ singlepart
 ```
 
 ### A helper with `child`
-
-*TARGET: as above, the operation's `scratch` is injected by the runtime.*
 
 The helper names its own intermediate. It receives a scope one level down and never learns
 its trail; the operation decides the label.
@@ -390,8 +387,6 @@ parts__exploded
 
 ### The same helper twice: the automatic suffix
 
-*TARGET: as above.*
-
 The first call's names carry `parts`, the second's `parts_2`. Neither call knows about the
 other, and adding the second renamed nothing in the first.
 
@@ -418,8 +413,6 @@ parts_2__exploded
 ```
 
 ### The same helper twice: a tag
-
-*TARGET: as above.*
 
 When the repetition has a meaning, say it. The tag joins the label with one underscore.
 
@@ -452,8 +445,6 @@ parts_reranked__exploded
 
 ### Outputs named by the caller
 
-*TARGET: as above.*
-
 A helper that names nothing of its own takes no scope. The caller creates the handle, hands
 it over as `output`, and reads it afterwards.
 
@@ -483,8 +474,6 @@ parts
 ```
 
 ### A loop
-
-*TARGET: as above.*
 
 An f-string leaf for what the loop body itself writes, and one `child` per iteration, tagged
 with the iteration, for the helper it calls. The leaf form is right when the body is the
@@ -528,8 +517,6 @@ sweep_e__exploded
 ```
 
 ### Nested helpers
-
-*TARGET: as above.*
 
 Each level adds one segment. The inner helper's names carry both labels, and neither
 helper wrote either.

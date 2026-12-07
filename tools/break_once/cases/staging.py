@@ -1,5 +1,6 @@
-"""Cases for the scratch manager: `staging/workspace.py` and `staging/scratch.py`, each
-guard named by the test that catches it.
+"""Cases for the scratch manager and the dump: `staging/workspace.py`,
+`staging/scratch.py` and `staging/transfer.py`, each guard named by the test that
+catches it.
 """
 
 from __future__ import annotations
@@ -8,8 +9,10 @@ from ..engine import Case, tests_in
 
 WORKSPACE = "src/ag/staging/workspace.py"
 SCRATCH = "src/ag/staging/scratch.py"
+TRANSFER = "src/ag/staging/transfer.py"
 T_WORKSPACE = "tests/unit/staging/test_workspace.py"
 T_SCRATCH = "tests/unit/staging/test_scratch.py"
+T_TRANSFER = "tests/unit/staging/test_transfer.py"
 
 CASES: tuple[Case, ...] = (
     Case(
@@ -283,6 +286,47 @@ CASES: tuple[Case, ...] = (
             ),
         ),
         tests_in(T_SCRATCH, "test_every_window_taken_raises"),
+    ),
+    Case(
+        "S21",
+        "the manifest not written before the dump",
+        TRANSFER,
+        (
+            (
+                "    write_manifest(manager)\n    destination = ",
+                "    destination = ",
+            ),
+        ),
+        tests_in(
+            T_TRANSFER,
+            "test_the_dump_uploads_every_entry_of_the_root_under_the_pod_location",
+        ),
+    ),
+    Case(
+        "S22",
+        "the dump policy ignored",
+        TRANSFER,
+        (
+            (
+                "    if not policy.enabled or (policy.on_failure_only and not failed):\n",
+                "    if False:\n",
+            ),
+        ),
+        tests_in(T_TRANSFER, "test_the_policy_can_keep_the_dump_off"),
+    ),
+    Case(
+        "S23",
+        "the manifest path moved away from the root",
+        WORKSPACE,
+        (
+            (
+                "    return posixpath.join(root, MANIFEST_FILE_NAME)\n",
+                '    return posixpath.join(root, "sub", MANIFEST_FILE_NAME)\n',
+            ),
+        ),
+        tests_in(
+            T_SCRATCH, "test_the_manager_names_its_root_stage_pod_stem_and_manifest"
+        ),
     ),
 )
 

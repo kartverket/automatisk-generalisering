@@ -1,12 +1,12 @@
 """The scratch manager: every path inside the pod scratch root, and nothing else.
 
-What: `ScratchFileManager` names the stage workspace, one operation workspace per call
-and the loose-files directory; materialises a declared handle into the stage workspace
-and binds one `ScratchScope` per call; creates the workspaces through
-`TableOps.create_workspace` and the directory itself; and keeps the manifest, every
-internal path it issued against the call, trail and leaf it stands for. The developer's
-guide to scratch is `docs/user_guide/scratch.md`; a change to this module is a change to
-that page.
+What: `ScratchFileManager` names the stage workspace, one operation workspace per call,
+the loose-files directory and the manifest file; materialises a declared handle into the
+stage workspace and builds one `ScratchScope` per call, which the stage entry point binds
+to that call; creates the workspaces through `TableOps.create_workspace` and the directory
+itself; and keeps the manifest, every internal path it issued against the call, trail and
+leaf it stands for. The developer's guide to scratch is `docs/user_guide/scratch.md`; a
+change to this module is a change to that page.
 
 How: a workspace stem is the rendered stage, or the rendered call identity, followed by
 the pod stem, the role's value with the partition index on a partition pod, so a dump
@@ -18,9 +18,10 @@ sorts by stage and call and two pods' workspaces never share a name. With the st
     n100_road_thin_roads_dissolve__pod00003.gdb    internal scratch of one call
     n100_road_thin_roads_dissolve_2__pod00003.gdb  the second call of the same operation
 
-The stage and the call identities are opaque strings: `Stage` computes the identities
-(A29) and the manager only renders them, refusing a call it was not given and any two of
-the stage and the calls whose rendered names agree without regard to case. Every path
+The stage and the call identities are opaque strings: `Stage` computes the identities,
+the stage entry point binds one scope and one materialiser per call with the identity as
+the scope's namespace, and the manager only renders them, refusing a call it was not given
+and any two of the stage and the calls whose rendered names agree without regard to case. Every path
 the manager issues enters a map keyed on the casefolded path, because the engine treats
 two names that differ only in case as one and, with overwrite on, the second silently
 replaces the first (A34): a repeated (trail, leaf) in one call raises, a declared handle
@@ -29,7 +30,8 @@ gets the same path. A layer name over the limit is shortened by `workspace.rende
 and carries a window of the full name's digest; when the shortened name is taken by a
 different trail the manager tries the next window, raises when all are taken, and
 records the window in the manifest, so a reader can reproduce the name. Every workspace
-path is settled in the constructor, so a bad name fails before anything is created. No timestamps: the root starts empty and dies with the pod, and a
+path and the manifest path are settled in the constructor, so a bad name fails before
+anything is created. No timestamps: the root starts empty and dies with the pod, and a
 deterministic path is one that two runs' listings can be diffed on.
 
 Why: the call sits in the workspace and not in the layer name, so a trail keeps the
@@ -58,6 +60,7 @@ from ag.staging.workspace import (
     Digest,
     join,
     loose_files_path,
+    manifest_path,
     name_digest,
     render_identity,
     render_trail,
@@ -110,7 +113,11 @@ class ScratchFileManager:
                 f"{PodRole.POD.value!r} pod has an index, and every one does."
             )
         self._table = table
+        self._root = root
+        self._stage = stage
         pod = _pod_stem(role, partition_index)
+        self._pod_stem = pod
+        self._manifest_path = manifest_path(root)
         self._stage_workspace = workspace_path(
             root, f"{render_identity(stage)}{STEM_SEPARATOR}{pod}"
         )
@@ -121,6 +128,22 @@ class ScratchFileManager:
         self._digest = digest
         self._issued: dict[str, Issued] = {}
         self._declared: dict[str, ScratchHandle] = {}
+
+    @property
+    def root(self) -> str:
+        """The pod scratch root every path here sits under."""
+        return self._root
+
+    @property
+    def stage(self) -> str:
+        """The stage's qualified name this pod runs, as given: opaque here."""
+        return self._stage
+
+    @property
+    def pod_stem(self) -> str:
+        """The pod's stem, the role's value with the partition index on a partition pod;
+        what keeps two pods' workspaces, and two pods' dumps, apart."""
+        return self._pod_stem
 
     @property
     def calls(self) -> tuple[str, ...]:
@@ -144,6 +167,12 @@ class ScratchFileManager:
         """The directory for files a geodatabase cannot hold, beside the stage
         workspace."""
         return loose_files_path(self._stage_workspace)
+
+    def manifest_path(self) -> str:
+        """Where the manifest is written at the dump: at the root, beside the
+        workspaces, since a geodatabase cannot hold it and the loose-files directory is
+        the stage's."""
+        return self._manifest_path
 
     def handle(self, declared: ScratchHandle) -> ScratchHandle:
         """`declared` materialised into the stage workspace under its own name, no

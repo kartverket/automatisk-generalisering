@@ -121,7 +121,7 @@ work but have different lifetimes and different modules.
 | 15 | T2.10 | `dissolve(statistics=…)` and the `ranks` fix | not started |
 | 16 | T2.4 | Parents out-param and column constants | not started |
 | 16b | T2.12 | `TableOps.create_workspace` | **done** (slice 1c) |
-| 16c | T2.13 | Call identity: per-call workspace and scope namespace | manager and `Stage` halves **done** (slice 1c); the stage entry point not started |
+| 16c | T2.13 | Call identity: per-call workspace and scope namespace | **done** (slice 1c), except the loose-file path check of A34, which lands with the first port method that hands out such a path |
 | 17 | T3.1 | Native index behind the port | not started |
 | 18 | T3.3 | Dispatch minter-id registry | not started |
 | 19 | T3.4 | Ingest step and cross-run re-allocation | not started |
@@ -157,8 +157,10 @@ work but have different lifetimes and different modules.
 | 44 | T7.6 | Legacy lint baseline: undefined names `[INDEPENDENT]` | not started |
 | 45 | T7.7 | Legacy lint baseline: the remaining entries, per directory `[INDEPENDENT]` | not started |
 | 46 | T7.8 | `02-runtime` and `03-architecture` without placement or the cloud | not started; before slice 1c merges |
-| 47 | T2.14 | `open_session` contains the engine's import | not started; with the first PR that lands `ag.runtime.pod_entry` or `ag.runtime.local`, before it merges |
+| 47 | T2.14 | `open_session` contains the engine's import | **done** (slice 1c); the image probe prepared, its result pending the architect's run |
 | 48 | T7.9 | Name-length report `[INDEPENDENT]` | not started; under `tools/`, explicit request needed |
+| 49 | T2.15 | Stage inputs into the stage workspace | not started; with the `copy` port method |
+| 50 | T3.9 | Exit codes for `podFailurePolicy` | not started; with the Kubernetes dispatch adapter (slice 5) |
 | — | B2 | Q-C investigation `[INDEPENDENT]` | not started |
 
 ---
@@ -1178,12 +1180,12 @@ slice 1c of `findings/implementation_plan.md`.
 
 ## 16c. T2.13 — Call identity: per-call workspace and scope namespace
 
-**status:** manager half and `Stage` half done (slice 1c); the stage entry point's
-binding not started. Still to land here: the entry binding one scratch scope and one
-materialiser per call, in `runtime/stage_entry.py`; the per-file check on a loose file, its path from
-the scratch root against the Windows file-path limit less the root allowance (A34), with
-the first method that hands out such a path; `staging/workspace.py` checks the directory
-now.
+**status:** done (slice 1c): `Stage` computes the identities, the scratch manager renders
+them, and the stage entry binds one scratch scope and one materialiser per call in
+`runtime/stage_entry.py`. Still open here, and nothing else: the per-file check on a loose
+file, its path from the scratch root against the Windows file-path limit less the root
+allowance (A34), with the first port method that hands out such a path;
+`staging/workspace.py` checks the directory now.
 
 **what done means** `Stage` gives each `OperationCall` a call identity in declaration order:
 the stage's qualified name, `:` and the operation's short name, with `_2`, `_3`, ... on
@@ -2590,9 +2592,16 @@ Not in this task: §2.5 and the example's locations, which are already rewritten
 
 ## 47. T2.14 — `open_session` contains the engine's import
 
-**status:** not started. Lands with the first pull request that lands `ag.runtime.pod_entry`
-or `ag.runtime.local`, and before it merges: both entries are `__main__` when run, and the
-module convention alone would leave the rule as a run form nothing guards.
+**status:** done (slice 1c), in the pull request that lands `ag.runtime.pod_entry` and
+`ag.runtime.local`. The unit tests reach the import step through a meta path finder in
+`tests/support/fake_arcpy.py` that serves the fake engine for `import arcpy` and writes
+into `__main__` what the engine's import writes, so the real `open_session` runs end to
+end without the engine. The image probe is prepared: the marked suite under
+`tests/conformance` and `tests/engine`, with one session per test process from
+`tests/support/arcpy/session.py`, since the refusal would otherwise fire on the second
+fixture; `tests/conftest.py` answers whether ArcPy is installed through `find_spec`, so
+collection imports nothing. The probe's result is the architect's to paste into
+`findings/slice_1c_stage_entry_evidence.md`.
 
 **what done means** `open_session` (`src/ag/adapters/arcpy/session.py`) is the process's
 first engine import and contains it (ADR-0018 AR-D27): it snapshots the `__main__` namespace
@@ -2617,13 +2626,20 @@ as the additions.
 Fallback: if the probe shows the restoration breaks the engine, the response becomes the
 module convention alone, and AR-D27 changes only on the architect's approval of the new text.
 
-**follow-up (`EngineError` messages):** `guard` puts the `ExecuteError` text in the exception
-message and again as the first of `tool_messages`, and `GetMessages` repeats the same lines
-with the start and failed stamps, so an engine failure prints its lines three times (seen in
-`findings/slice_1c_catalog_methods_evidence.md`). Which of the three the context keeps is
-decided when T2.14 lands; `ErrorContext` does not change shape for it.
+**follow-up (`EngineError` messages), resolved:** `guard` put the `ExecuteError` text in
+the exception message and again as the first of `tool_messages`, and `GetMessages` repeats
+the same lines with the start and failed stamps, so an engine failure printed its lines
+three times (seen in `findings/slice_1c_catalog_methods_evidence.md`). Now, on
+`ExecuteError`, `tool_messages` is the drained buffer alone, since the buffer holds the
+exception's text; on the two exact classes the exception's text is the one message; the
+message keeps `arcpy: <what> failed: <error>`. `ErrorContext` did not change shape.
+`tests/engine/arcpy/test_session.py` asserts that each line of the exception's text occurs
+once among the messages, so the pasted output shows the shape.
 
-**files touched** `src/ag/adapters/arcpy/session.py`, `tests/unit/adapters/arcpy/test_session.py`,
+**files touched** `src/ag/adapters/arcpy/session.py`, `src/ag/adapters/errors.py`,
+`tests/unit/adapters/arcpy/test_session.py`, `tests/unit/adapters/arcpy/test_open_session.py`,
+`tests/support/fake_arcpy.py`, `tests/support/arcpy/session.py`, `tests/conftest.py`,
+`tests/conformance/conftest.py`, `tests/engine/arcpy/conftest.py`,
 `tools/break_once/cases/arcpy_session.py` (explicit request), the evidence file of the pull
 request that lands it.
 
@@ -2633,7 +2649,8 @@ request that lands it.
 **decision refs** ADR-0018 AR-D23, AR-D25, AR-D27.
 
 **doc migration** `tools/engine/__init__.py` and `docs/contributing/testing.md` keep the
-module form for tools and cite AR-D27 for why it is a fallback and not the rule.
+module form for tools and cite AR-D27 for why it is a fallback and not the rule. Not yet
+done: both files need an explicit request by name.
 
 ---
 
@@ -2721,3 +2738,47 @@ not the other way round.
 **depends on** T2.13.
 
 **decision refs** A29, A34.
+
+---
+
+## 49. T2.15 — Stage inputs into the stage workspace
+
+**status:** not started. Lands with the `copy` port method
+(`findings/implementation_plan.md` §3.1 queues it behind Task C, `merge`, `densify`,
+`simplify`, T2.7, T2.5 and `normalize_layer_name`), whose first caller this is.
+
+**what done means** The stage entry copies every stage input from where it is read into the
+stage workspace, at the path the scratch manager materialised for its handle, through the
+port and before the first operation; `runtime/stage_entry.py` keeps the presence check and
+`StageInputMissing` behind the copy. Until this lands the local runner cannot complete a
+stage with inputs: `python -m ag.runtime.local` stops at the input check, and the tests put
+inputs in place through test support (`tests/unit/runtime/test_stage_entry.py` seeds the
+store at the materialised path). The slice 5 `stage_down` wraps the same step with the
+transfer from the volume.
+
+**files touched** `src/ag/runtime/stage_entry.py`, `tests/unit/runtime/test_stage_entry.py`,
+`tools/break_once/cases/runtime.py` (explicit request).
+
+**depends on** the `copy` port method; no task id.
+
+**decision refs** ADR-0018 AR-D25; ADR-0021 ST-D26.
+
+---
+
+## 50. T3.9 — Exit codes for `podFailurePolicy`
+
+**status:** not started. Lands with the Kubernetes dispatch adapter (slice 5), which is its
+first consumer.
+
+**what done means** Both entries map an exception leaving `run_stage` to the exit code of
+its class (`findings/implementation_plan.md` §6.3: contract 2, engine 3, lineage 4,
+runtime 5, adapter defect 6) in one place, and the orchestrator's `podFailurePolicy` reads
+them. Until this lands both entries let the exception propagate, so a failed pod exits
+non-zero with the traceback and no class.
+
+**files touched** `src/ag/runtime/pod_entry.py`, `src/ag/runtime/local.py`, the
+orchestrator's Job template.
+
+**depends on** the dispatch adapter (ADR-0018 AR-D26); nothing in the runtime.
+
+**decision refs** ADR-0018 AR-D25, AR-D26.
