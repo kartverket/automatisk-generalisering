@@ -21,7 +21,8 @@ def tree(root: Path) -> Path:
 
 
 def listing(root: Path) -> set[str]:
-    return {str(path.relative_to(root)) for path in root.rglob("*")}
+    """Relative paths with the forward slash on every platform."""
+    return {path.relative_to(root).as_posix() for path in root.rglob("*")}
 
 
 def test_a_file_uploads_into_a_made_parent_and_downloads_back(tmp_path: Path) -> None:

@@ -6,6 +6,7 @@ stem, the guards on calls and names, declared and internal handles, and the mani
 from __future__ import annotations
 
 import os
+import posixpath
 from pathlib import Path
 
 import pytest
@@ -76,7 +77,7 @@ def test_the_manager_names_its_root_stage_pod_stem_and_manifest(tmp_path: Path) 
     assert made.root == str(tmp_path)
     assert made.stage == STAGE
     assert made.pod_stem == "pod00003"
-    assert made.manifest_path() == os.path.join(str(tmp_path), MANIFEST_FILE_NAME)
+    assert made.manifest_path() == posixpath.join(str(tmp_path), MANIFEST_FILE_NAME)
     assert os.path.dirname(made.manifest_path()) == os.path.dirname(
         made.stage_workspace()
     )

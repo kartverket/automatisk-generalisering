@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import posixpath
 from pathlib import Path
 
 import pytest
@@ -61,11 +62,10 @@ def test_the_manifest_is_json_keyed_by_path_with_each_entry(tmp_path: Path) -> N
 
     written = json.loads(Path(made.manifest_path()).read_text(encoding="utf-8"))
     assert set(written) == set(made.manifest())
-    nodes = written[
-        os.path.join(made.operation_workspace(CALL), "build_topology__nodes")
-    ]
+    key = posixpath.join(made.operation_workspace(CALL), "build_topology__nodes")
+    nodes = written[key]
     assert nodes == {
-        "path": os.path.join(made.operation_workspace(CALL), "build_topology__nodes"),
+        "path": key,
         "call": CALL,
         "trail": ["build_topology"],
         "leaf": "nodes",
