@@ -44,6 +44,14 @@ tests.unit.core.test\_handles module
    :show-inheritance:
    :undoc-members:
 
+tests.unit.core.test\_locations module
+--------------------------------------
+
+.. automodule:: tests.unit.core.test_locations
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 tests.unit.core.test\_operation\_classification module
 ------------------------------------------------------
 

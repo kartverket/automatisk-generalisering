@@ -44,6 +44,14 @@ tests.unit.adapters.arcpy.test\_geometry\_values module
    :show-inheritance:
    :undoc-members:
 
+tests.unit.adapters.arcpy.test\_open\_session module
+----------------------------------------------------
+
+.. automodule:: tests.unit.adapters.arcpy.test_open_session
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 tests.unit.adapters.arcpy.test\_predicate\_compiler module
 ----------------------------------------------------------
 

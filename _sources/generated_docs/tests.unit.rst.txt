@@ -12,6 +12,7 @@ Subpackages
    tests.unit.docs
    tests.unit.lineage
    tests.unit.ports
+   tests.unit.runtime
    tests.unit.staging
    tests.unit.tools
 

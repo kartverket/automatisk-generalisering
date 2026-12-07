@@ -1,0 +1,21 @@
+tests.unit.adapters.storage package
+===================================
+
+Submodules
+----------
+
+tests.unit.adapters.storage.test\_filesystem module
+---------------------------------------------------
+
+.. automodule:: tests.unit.adapters.storage.test_filesystem
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+Module contents
+---------------
+
+.. automodule:: tests.unit.adapters.storage
+   :members:
+   :show-inheritance:
+   :undoc-members:

@@ -12,6 +12,14 @@ tests.unit.staging.test\_scratch module
    :show-inheritance:
    :undoc-members:
 
+tests.unit.staging.test\_transfer module
+----------------------------------------
+
+.. automodule:: tests.unit.staging.test_transfer
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 tests.unit.staging.test\_workspace module
 -----------------------------------------
 

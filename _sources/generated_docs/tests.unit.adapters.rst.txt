@@ -9,6 +9,7 @@ Subpackages
 
    tests.unit.adapters.arcpy
    tests.unit.adapters.fakes
+   tests.unit.adapters.storage
 
 Module contents
 ---------------

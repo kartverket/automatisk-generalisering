@@ -12,6 +12,14 @@ tests.support.arcpy.gdb module
    :show-inheritance:
    :undoc-members:
 
+tests.support.arcpy.session module
+----------------------------------
+
+.. automodule:: tests.support.arcpy.session
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 Module contents
 ---------------
 
