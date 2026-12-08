@@ -1,12 +1,14 @@
-"""A real session and a fresh file geodatabase per engine test.
+"""The process's session and a fresh file geodatabase per engine test.
 
 What: `Pro`, the session on the engine, the test's workspace, and the builders behind
 one object, so a test names what it does and not where the helper lives; `pro`, the
-fixture that opens the session and creates the workspace under `tmp_path`.
+fixture that takes the process's session and creates the workspace under `tmp_path`.
 
 How: the builders are imported inside the fixture and the methods, never at module
-level, since collection imports this module where there is no ArcPy. The session is
-opened per test, so every test starts from the environment standard freshly applied.
+level, since collection imports this module where there is no ArcPy. The session is the
+process's one, from `tests.support.arcpy.session`, since `open_session` performs the
+process's first engine import and refuses a second (ADR-0018 AR-D27); the workspace is
+per test.
 """
 
 from __future__ import annotations
@@ -16,13 +18,10 @@ from pathlib import Path
 
 import pytest
 
-from ag.adapters.arcpy.session import ArcpySession, open_session
+from ag.adapters.arcpy.session import ArcpySession
 from ag.core.handles import ScratchHandle
 from ag.core.types import DataType
 from tests.support.cases import DatasetCase, Seeded
-
-MEMORY_WORKSPACE = "memory"
-"""The engine's in-memory workspace, as a path a dataset name is joined to."""
 
 
 @dataclass(frozen=True)
@@ -69,7 +68,8 @@ class Pro:
 def pro(tmp_path: Path) -> Pro:
     """The engine with a fresh file geodatabase; for marked tests only."""
     from tests.support.arcpy import gdb
+    from tests.support.arcpy.session import shared_session
 
-    session = open_session()
+    session = shared_session()
     workspace = gdb.file_gdb(session, directory=str(tmp_path), name="engine")
     return Pro(session=session, workspace=workspace)

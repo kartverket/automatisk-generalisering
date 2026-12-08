@@ -46,8 +46,10 @@ the wrong review comments.
 | **workspace** | A file grouping holding named layers: a `.gdb` directory, a `.gpkg` file, or a directory of shapefiles. The arcpy sense. | [02-runtime §4.2](refactor/02-runtime.md#42-scratch-workspaces-and-naming) |
 | **stage workspace** | The workspace holding every declared handle for a stage. Names carry no trail. | [02-runtime §4.2](refactor/02-runtime.md#42-scratch-workspaces-and-naming) |
 | **operation workspace** | The workspace holding one operation's internal scratch. Names carry the trail. | [02-runtime §4.2](refactor/02-runtime.md#42-scratch-workspaces-and-naming) |
+| **call identity** | One run of one operation in a stage: the stage's qualified name, a separator and the operation's short name, numbered on repeats. `Stage` computes it, the call's scratch scope carries it as its namespace, and the scratch manager renders it into the operation workspace name. | [02-runtime §4.2](refactor/02-runtime.md#42-scratch-workspaces-and-naming) |
 | **pod scratch root** | The pod's ephemeral directory. Holds several workspaces plus a sibling directory of loose files. Not itself a workspace. | [02-runtime §4.2](refactor/02-runtime.md#42-scratch-workspaces-and-naming) |
 | **payload** | One partition's data, written by fan-out at the key the worker and fan-in independently recompute. | [02-runtime §4.2](refactor/02-runtime.md#42-scratch-workspaces-and-naming) |
+| **transfer directory** | A writer's directory on the volume, or its packed form at a stage boundary: one workspace plus the files a workspace cannot hold. No two writers share one; fan-out writes one per index and one shared, a partition pod one per attempt, fan-in reads the marked one per index. | ADR-0021 ST-D26 |
 | **fan-out** | The single pod that filters and partitions a stage's spatial inputs, writes K payloads plus one shared payload for the non-spatial inputs, and records K. | [02-runtime §6.3](refactor/02-runtime.md#63-the-loop) |
 | **partition pod** | One of K workers running the stage's operations against its own payload. Must be idempotent. | [02-runtime §7.4](refactor/02-runtime.md#74-partition-pods-must-be-idempotent) |
 | **fan-in** | The single pod that merges K outputs, discards non-center-in features, and uploads. | [02-runtime §6.3](refactor/02-runtime.md#63-the-loop) |
@@ -60,14 +62,16 @@ the wrong review comments.
 | **closure** | Expansion of a run selection along the graph. Downstream = what my change affects; upstream = what I need to run at all. | [02-runtime §6.1](refactor/02-runtime.md#61-a-run-is-a-selection) |
 | **pod-local** | Storage scope that dies with the pod. | [02-runtime §4.1](refactor/02-runtime.md#41-four-scopes) |
 | **run-scratch** | Storage scope living for the run plus a retention window. Retention is the resume window. | [02-runtime §4.1](refactor/02-runtime.md#41-four-scopes) |
-| **archive** | Permanent storage. Scality on-prem, GCS in cloud. | [02-runtime §4.1](refactor/02-runtime.md#41-four-scopes) |
+| **archive** | Permanent storage: the on-prem object store, Scality S3. | [02-runtime §4.1](refactor/02-runtime.md#41-four-scopes) |
 | **classification** | Where an output *may* be stored. Policy, computed over stage wiring. Independent of URI scheme. | [02-runtime §5.2](refactor/02-runtime.md#52-classification-is-computed-over-stage-wiring) |
-| **placement** | Which cluster pods run in. Reachability, decided once per pipeline. | [02-runtime §5.3](refactor/02-runtime.md#53-placement-is-per-pipeline) |
 | **port** | A `Protocol` naming one purposeful conversation with something outside the core. | [03-architecture §2.1](refactor/03-architecture.md#21-the-six) |
 | **adapter** | An implementation of a port. The only place a vendor library is imported. | [03-architecture §4.1](refactor/03-architecture.md#41-the-rules) |
 | **driven port** | A port the core calls out through. All six declared ports. | ADR-0018 Direction 2, AR-D5 |
 | **driving adapter** | An adapter on the driving side, calling into the core: `orchestrator/cli.py`, the `runtime/` entry points, `tests/invariance/`. Not a further actor; the one driving actor is Kubernetes via the orchestrator, and no primary port is formalised. | ADR-0018 AR-D4, AR-R5 |
 | **Toolbox** | The frozen bundle of ports passed explicitly into operations and helpers. | [03-architecture §4.4](refactor/03-architecture.md#44-how-ports-reach-the-code) |
+| **stage entry** | The one function a pod runs a stage through, `runtime/stage_entry.run_stage`: it materialises the declared handles once, binds one scratch scope per call, runs the operations in order, sweeps each one's outputs and dumps the scratch root. Both entry modules call it with the toolbox they composed. | [03-architecture §4.4](refactor/03-architecture.md#44-how-ports-reach-the-code) |
+| **local runner** | `ag.runtime.local`: the entry a developer runs a stage through on the fake, and the only module in `ag` that imports `ag.adapters.fakes`. The same stage entry as the pod's. | [03-architecture §4.5](refactor/03-architecture.md#45-the-driving-side) |
+| **settings** | `Settings` in `runtime/env.py`: the frozen record a run is configured by, read once at the entry through typed parsers. The one reader of the environment; no setting names an adapter. | ADR-0018 Direction 6, AR-D11, AR-D25 |
 | **config** | The one non-IO parameter an operation takes: a frozen dataclass holding everything tunable. Never contains a scale. | [02-runtime §2.7](refactor/02-runtime.md#27-configs-and-tuning) |
 | **tuning** | The values in a config, per scale. A base module plus one `replace` delta per scale; no resolution mechanism. | [02-runtime §2.7](refactor/02-runtime.md#27-configs-and-tuning) |
 | **scale constant** | A cartographic fact about the map at one scale, shared across objects. Named for the concept (`MINIMUM_VISIBLE_LENGTH_M`), not the consuming parameter. | ADR-0020 OP-D25, OP-D29 |
@@ -178,6 +182,7 @@ produce wrong code when guessed.
 | **`ValidationError`** | Retired. | **`Finding`**, which carries a `Severity`. |
 | **work file** | Retired. | **internal scratch**, allocated through a `ScratchScope`. |
 | **layout** | Retired for storage. Not a concept when storage is not a tree. | Nothing. Locations come from declarations; scratch paths from `ScratchFileManager`. |
+| **placement** | Retired. The system runs in one place, on SKIP (ADR-0018 Direction 6); AR-R9 names what brings the word back. | **classification** for where a product may be stored; nothing for where a stage runs. |
 | **container format** | Retired. | **`WorkspaceFormat`**. |
 | **`origin_id`** | Retired before it was written. It named a feature-level field that is re-minted on every cardinality change, so it never held an origin — and it sat one character from `origin`, which is object-level and plan-time. | **`lineage_id`** for the feature-level field; **`origin`** stays the object-level `Derived` declaration. Nothing should say `origin_id`. |
 | **`LineageRoot`** | Retired. It used "lineage" for the object level while `lineage_id` uses it for the feature level, and the two never join. | **`OriginRoot`**, aligning with `Derived.origin`; `lineage_roots()` became `origin_roots()`. Renamed in the template and the documents by T7.2 (slice 0), so every lift carries the new name. |

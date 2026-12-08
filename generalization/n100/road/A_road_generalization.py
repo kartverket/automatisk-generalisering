@@ -20,7 +20,6 @@ from select_and_validate import data_selection_and_validation
 from minor_road_transformers import (
     final_output,
     reclassify_medium,
-    simplify_road,
     smooth_line,
 )
 from generalization.n100.road.major_road_crossings import (
@@ -33,6 +32,7 @@ from ramps_partition_call import ramp_partition
 from admin_boarder import admin_boarder
 from adding_fields import adding_fields
 from collapse_road_detail import collapse_road_detail
+from simplify_road import simplify_road
 from thin_roads import thin_roads, thin_sti_and_forest_roads
 from merge_divided_roads import merge_divided_roads
 from custom_tools.generalization_tools.road.remove_road_triangles import (
@@ -53,11 +53,17 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 if os.environ.get("AREA"):
     AREA_SELECTOR = f"navn IN ('{os.environ.get('AREA')}')"
 else:
-    AREA_SELECTOR = "navn IN ('Bergen')"
+    AREA_SELECTOR = "navn IN ('Hole')"
 SCALE = dn.scale_n100
 
 SEARCH_DISTANCE = 5000
 OBJECT_LIMIT = 100_000
+
+# Partition settings shared by simplify_road and merge_divided_roads. The context radius
+# is well above the 150 m merge distance, so both carriageways of a divided road and the
+# neighbours SimplifyLine checks for topology errors are present in every partition.
+SIMPLIFY_AND_MERGE_OBJECT_LIMIT = 50_000
+SIMPLIFY_AND_MERGE_CONTEXT_RADIUS_M = 2_000
 
 
 ##########################
@@ -102,10 +108,22 @@ def main(checkpoint: PipelineCheckpoint | None = None):
                 object_limit=OBJECT_LIMIT, search_distance=SEARCH_DISTANCE
             ),
         ),
-        ("simplify_road", simplify_road),
+        (
+            "simplify_road",
+            lambda: simplify_road(
+                obj_lim=SIMPLIFY_AND_MERGE_OBJECT_LIMIT,
+                radius=SIMPLIFY_AND_MERGE_CONTEXT_RADIUS_M,
+            ),
+        ),
         ("thin_roads", thin_roads),
         ("thin_sti_and_forest_roads", thin_sti_and_forest_roads),
-        ("merge_divided_roads", merge_divided_roads),
+        (
+            "merge_divided_roads",
+            lambda: merge_divided_roads(
+                obj_lim=SIMPLIFY_AND_MERGE_OBJECT_LIMIT,
+                radius=SIMPLIFY_AND_MERGE_CONTEXT_RADIUS_M,
+            ),
+        ),
         ("smooth_line", smooth_line),
         ("generalize_road_triangles", lambda: generalize_road_triangles(scale=SCALE)),
         ("pre_resolve_road_conflicts", pre_resolve_road_conflicts),

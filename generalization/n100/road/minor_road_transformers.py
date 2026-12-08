@@ -40,17 +40,6 @@ def reclassify_medium():
 
 
 @timing_decorator
-def simplify_road():
-    arcpy.cartography.SimplifyLine(
-        in_features=Road_N100.data_preparation___collapse_road_detail___n100_road.value,
-        out_feature_class=Road_N100.data_preparation___simplified_road___n100_road.value,
-        algorithm="POINT_REMOVE",
-        tolerance="2 meters",
-        error_option="RESOLVE_ERRORS",
-    )
-
-
-@timing_decorator
 def smooth_line():
     arcpy.cartography.SmoothLine(
         in_features=Road_N100.data_preparation___merge_divided_roads___n100_road.value,

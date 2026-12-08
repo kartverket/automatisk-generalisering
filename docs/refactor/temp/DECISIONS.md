@@ -170,7 +170,11 @@ and the conformance suite covers it on every adapter.
 > which hides a failure inside an unrelated call and makes the scratch dump's layout depend on
 > call order.
 
-`destination:` `ports/table_ops.py`; `staging/scratch.py` docstring; `02-runtime.md` §4.2.
+*Port half landed:* ADR-0019 Direction 6, PC-6, PC-D31, PC-D32, PC-R6, PC-R7 and the
+`ports/table_ops.py` docstrings. *Landed 2026-11-25* in `staging/scratch.py`:
+`create_workspaces` calls `create_workspace` through the toolbox's `TableOps`, once for
+the stage workspace and once per call, and `02-runtime.md` §4.2 says so.
+`destination:` ADR-0019 PC-6; `staging/scratch.py` docstring; `02-runtime.md` §4.2.
 
 ## A6. Partitioning — ownership
 
@@ -1800,6 +1804,19 @@ in a scratch dump, and still ambiguous for two calls of one function).
 `destination:` `core/pipeline.py` (`Stage` docstring and check, Task B); `staging/scratch.py`
 and `runtime/stage_entry.py` (slice 1c); `02-runtime.md` §4.2.
 
+> *Landed in part 2026-11-25* in `staging/scratch.py`: the workspace stem renders from the
+> call identity and a repeated (trail, leaf) within one call raises. *Landed in part
+> 2026-11-30* in `core/pipeline.py`: `Stage.call_identities()` renders each call as the
+> stage's qualified name, `CALL_SEPARATOR` and the short name, numbered on repeats, and
+> construction refuses two functions sharing a short name, naming both, and one call
+> object listed twice; the `Stage` docstring holds the rule, and `CallIdentity` in
+> `core/types.py` is its transparent alias.
+
+> *Moved 2026-12-03.* The stage entry binds one scope and one materialiser per call in
+> `runtime/stage_entry.py`, through `ScratchFileManager.scope_for` with the call identity
+> as the namespace. The item now lives in the `Stage` docstring in `core/pipeline.py`, the
+> `staging/scratch.py` docstring and `02-runtime.md` §4.2.
+
 ## A30. Break-it-once evidence is reproducible and scoped
 
 *Decided 2026-10-07.* **Every new guard, static rule and import contract ships with a
@@ -1889,13 +1906,11 @@ carries dates to the whole second".
 `destination:` ADR-0019 PC-D17.
 
 **A33.2** The adapters, landed 2026-11-09 ahead of `write_rows` (the architect,
-2026-11-09): `describe` names the date fields whose store holds whole seconds and
-`read_rows` reads them to the nearest second, since the encoding's noise lies on both
-sides of the stored second and rounding restores it; a store that holds the fraction is
-read as it is; the in-memory workspace keeps the fraction at any precision and has no
-whole-second field. `add_fields` migrates every date field it adds to the
-fraction-holding precision, outside the in-memory workspace, which refuses the tool, so
-nothing the adapter writes is reduced. `_shared/field_values.py` and the compiler's
+2026-11-09): `describe` names each date field's store grain and `read_rows` rounds to it,
+since the encoding's noise lies on both sides of the stored value and rounding restores
+it. `add_fields` migrates every date field it adds to the millisecond precision, outside
+the in-memory workspace, which holds milliseconds already and refuses the tool.
+`_shared/field_values.py` and the compiler's
 literal carry the fraction, `.ffffff`, which both workspaces compare (W25). W24 and W25
 closed by `temp/w24_w25_date_probe.py`. Break-once: P4 the literal, R3 and R4 the
 decode, D5 the precision, D6 and W2 the in-memory workspace, W1 the migration. The
@@ -1908,6 +1923,23 @@ equality on the rounded literal selects every noisy read at both grains).
 `destination:` `row_io.py`, `_shared/field_values.py`, `predicate_compiler.py`,
 `dataset_schema.py`, `dataset_writer.py`, `tools/break_once/cases/arcpy_adapter.py`,
 `tests/conformance/`.
+
+## A34. Pod output opens on Windows
+
+*Decided 2026-11-25, before the scratch manager was drafted.* **Every name the scratch
+manager writes, and every name in a transfer directory, is legal on Linux and on
+Windows.** Workspace names, layer names and loose-file names use ASCII letters, digits
+and underscores, and start with a letter or underscore. Names are unique without regard
+to case: the engine treats two names that differ only in case as one, and with overwrite
+on, the second silently replaces the first. A layer name is at most 160 characters. Every
+file a pod writes, a geodatabase's internal files included, has a path of at most 259
+characters, and every folder at most 247, counted from a Windows folder of a declared
+allowance plus the path from the scratch root. This is checked on every pod, not only on
+Windows. The system never runs on Windows or under ArcGIS Pro (ADR-0018 Direction 6,
+AR-R10); the requirement exists so that a person can open a scratch dump or transfer
+directory there without an exporter. Evidence:
+`findings/slice_1c_scratch_manager_evidence.md`.
+`destination:` `02-runtime.md` §4.2 and §4.3; the `staging/workspace.py` docstring.
 
 # B. Open
 
@@ -2573,7 +2605,10 @@ folder, `src` and that folder go on `PYTHONPATH`, nothing is installed into the 
 environment, and the command names `tests/conformance` and `tests/engine`, since the static
 tests import the dev tools at collection. The command is on `docs/contributing/testing.md`,
 the authority. The Windows Pro interpreter route is untried and is a divergence check, not
-the gate; its expected shape is (b) below with the same exported closure. As opened:
+the gate; its expected shape is (b) below with the same exported closure. Superseded on
+that point: the ArcGIS Pro interpreter is not an environment of the system (ADR-0018
+Direction 6), so the divergence check is not run and candidates (a) to (c) below are of
+record only. As opened:
 Opened 2026-10-09, due with slice 1b, when
 the first `arcpy`-marked tests (the conformance cases and the timing run) land. The run
 needs two things beside ArcPy: `ag` importable, and pytest at the version `pyproject.toml`
@@ -2776,3 +2811,86 @@ renumber, which no run has shown; if the copy renumbers, the map points at the c
 not at the source, and the trace to RAW (A10.6, A23, A24.1) needs a stable raw id or a
 copy that keeps native indices. Open until ingest is designed; nothing built now.
 `destination:` the ingest task (T3.4) and ADR-0019 when decided.
+
+**B35. Storage and transfer between the Jobs of a stage on SKIP.** *Closed 2026-11-13.*
+The architect's decision after the platform owner's reply: transfer between the Jobs
+inside a stage uses one fixed ReadWriteMany volume, a static PersistentVolume on NFS 4.x
+with reclaim policy Retain plus a PersistentVolumeClaim in the namespace, set up outside
+this code and never deleted by it; its size is planned ahead and changed by a platform
+request, not while runs are going. Stage inputs and outputs live in Scality S3, the
+on-prem S3-compatible store. Dispatch on SKIP is plain batch/v1 Indexed Jobs created
+through the Kubernetes API by an in-cluster ServiceAccount, the adapter named "Kubernetes
+Jobs on SKIP"; Jobs mount the volume by claim name. `ArchiveClient` has two adapters,
+filesystem for local runs and S3 for SKIP. Superseded, each with why: a fresh claim per
+stage and dynamic provisioning (a claim's lifecycle in code, and rights the
+ServiceAccount need not have); claim create and delete rights for the ServiceAccount
+(not needed once the volume is fixed); pod-scoped volumes as the transfer (they die with
+the pod and cannot cross Jobs); ReadWriteOnce on one node (a stage runs hundreds of pods
+across nodes); S3 packed payloads as the transfer (a geodatabase is a directory, and
+packing per hop costs CPU, wall clock and lock bugs, ADR-0018 AR-R11); SKIPJob (a stage
+is one Indexed Job whose pods read their completion index; SKIPJob describes a single-pod
+job, and more of them is not an Indexed Job). Deferred to implementation, found with the
+first write test: the uid and gid the pods write as, the Scality endpoint and egress
+rule, and whether `df` on the mount shows a dedicated or a shared volume. The tree on the volume, the marker and fan-in's selection are ADR-0021
+ST-D26; the sweep, the free-space wait and the debug archive are T3.8. As opened: Opened
+2026-11-11 with the platform decision. Transfer between the Jobs of one stage run,
+fan-out writing payloads, indexed pods reading theirs and writing outputs, fan-in
+reading, needs a substrate. The options were a fresh ReadWriteMany claim per stage run, a
+fixed ReadWriteMany volume with one directory per stage run, and Scality S3 with one
+packed object per payload and per output; pod-scoped volumes and single-node
+ReadWriteOnce were out. Two questions went to the platform owner: whether a
+ReadWriteMany StorageClass exists, and whether the ServiceAccount may create and delete
+claims.
+`destination:` ADR-0018 AR-5 and ADR-0021 ST-D26; the slice 5 entries of the plan.
+
+**B36. The per-call lineage cost on the ArcPy adapter.** Opened 2026-11-11 with the
+platform decision. The sweep at operation exit reads each output's id set, and the ArcPy
+adapter has no attributes-only pass over a feature class, so that read carries the
+geometry; the minting write is the other per-call cost. Both are measured on the three
+raw sets against A15.7 when `write_rows` lands, and an attributes-only read joins the
+port if the number says so. Open until measured.
+`destination:` ADR-0019 and T4.6.
+
+**B37. What a stage's identity is.** Opened 2026-11-25 with the scratch manager. Four
+things name a stage and none is typed: ADR-0021 ST-D26's `<stage_id>` on the volume,
+the stage half of A29's call identity, the stem the scratch manager renders into a
+workspace name, and the location of a scratch dump. The manager takes the stage's
+qualified name as an opaque string and only renders it. Open: whether one typed value
+in `core/` carries all four, and what it renders to in each place.
+`destination:` `core/pipeline.py` and `staging/scratch.py`.
+
+> *Noted 2026-11-30 with the declarations lift.* `Stage.qualified_name` renders the stage
+> as `<scale>/<object>/<name>` and `Stage.call_identities()` renders a call as
+> `<stage>:<short>`, `<stage>:<short>_2` on repeats; both are `str`, the latter under the
+> transparent alias `CallIdentity`. The scratch manager renders both into workspace names.
+> Two consumers of the stage's identity were not written at the time: the location of
+> the scratch dump and the stage's tree on the transfer volume (ADR-0021 ST-D26).
+
+> *Noted 2026-12-03 with the stage entry.* `core/locations.scratch_dump_location` takes
+> the stage's qualified name as an opaque string and the pod stem the manager renders,
+> and introduces no typed identity. The stage's tree on the transfer volume is the one
+> consumer not written. Reopen when it is, with all four renderings in hand.
+
+**B38. Attribute indexes and the internal file name length.** Opened 2026-11-26 with the
+scratch manager. The workspace-name bound rests on the longest file the engine writes
+inside a geodatabase, 48 characters for the system tables; an attribute index adds a file
+named for the index, 14 characters plus the index name (`slice_1c_scratch_manager_evidence.md`,
+row e4), so an index name over 34 characters would be the longest file and a workspace at the
+bound would put it past the Windows file-path limit. Nothing creates an attribute index
+today. Open until something does: whether the bound grows, or index names are capped at 34.
+`destination:` `staging/workspace.py`, `INTERNAL_FILE_NAME_LENGTH`.
+
+**B39. Runtime quality results as findings.** Opened 2026-12-02 with the declarations lift.
+The legacy `geometry_validation/` checks are ported 1:1 in what they check; how and where
+they run is new. Each partition pod grades its data between operations and writes its
+result into its attempt directory (ADR-0021 ST-D26). Fan-in reads the marked attempts,
+takes the worst grade across pods, grades the merged output, runs the seam check between
+partitions, and writes the result as findings in the stage record, as it does for
+warnings. The checks are written so that a grade does not depend on the partition count.
+Severity: error aborts the run and needs manual oversight, and later starts the
+troubleshooting sequence; warning does not abort and is reviewed after the run; passed.
+Open: a pass level, or a count of checks run, so that a pass is a record and not an
+absence; structured fields for stage, partition and check key, and the measured values,
+so a warning can be reviewed without a rerun; whether the orchestrator gates after each
+stage or only after the run. Decide when the first check is ported.
+`destination:` ADR-0021 and `core/findings.py`.

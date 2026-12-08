@@ -120,8 +120,8 @@ work but have different lifetimes and different modules.
 | 14 | T2.9 | Port surface surgery — splits, `DANGLE`, delete `union` | not started |
 | 15 | T2.10 | `dissolve(statistics=…)` and the `ranks` fix | not started |
 | 16 | T2.4 | Parents out-param and column constants | not started |
-| 16b | T2.12 | `TableOps.create_workspace` | not started |
-| 16c | T2.13 | Call identity: per-call workspace and scope namespace | not started |
+| 16b | T2.12 | `TableOps.create_workspace` | **done** (slice 1c) |
+| 16c | T2.13 | Call identity: per-call workspace and scope namespace | **done** (slice 1c), except the loose-file path check of A34, which lands with the first port method that hands out such a path |
 | 17 | T3.1 | Native index behind the port | not started |
 | 18 | T3.3 | Dispatch minter-id registry | not started |
 | 19 | T3.4 | Ingest step and cross-run re-allocation | not started |
@@ -129,6 +129,7 @@ work but have different lifetimes and different modules.
 | 20b | T3.6 | Lineage retention alongside products | not started |
 | 20c | T3.7 | Foreign-id guard | not started |
 | 21 | T3.2 | Work-key API | not started |
+| 21b | T3.8 | Transfer-volume lifecycle: sweep, capacity, debug archive | not started |
 | 22 | T4.1 | `@row_shape` types and CI check | **done** (slice 1a) |
 | 23 | T4.2 | Declare shapes across the port surface | not started |
 | 24 | T4.3 | Generic lineage facade | spike landed (slice 1a); open for 2a |
@@ -146,6 +147,7 @@ work but have different lifetimes and different modules.
 | 35 | T5.2 | Completeness assertions | not started |
 | 36 | T5.3 | Origin-closure check | not started |
 | 37 | T5.4 | Ownership-assignment verification | not started |
+| 37b | T5.5 | Legacy geometry checks as findings | not started |
 | 38 | T6.1 | Edge storage format | not started |
 | 39 | T6.2 | Lineage walk API, with boundary-crossing and named degradation | not started |
 | 40 | T7.1 | Documentation-only migration (A1.x) | not started |
@@ -154,6 +156,11 @@ work but have different lifetimes and different modules.
 | 43 | T7.5 | `run_partition_optimization` default bug `[INDEPENDENT]` | not started |
 | 44 | T7.6 | Legacy lint baseline: undefined names `[INDEPENDENT]` | not started |
 | 45 | T7.7 | Legacy lint baseline: the remaining entries, per directory `[INDEPENDENT]` | not started |
+| 46 | T7.8 | `02-runtime` and `03-architecture` without placement or the cloud | not started; before slice 1c merges |
+| 47 | T2.14 | `open_session` contains the engine's import | **done** (slice 1c); the image probe prepared, its result pending the architect's run |
+| 48 | T7.9 | Name-length report `[INDEPENDENT]` | not started; under `tools/`, explicit request needed |
+| 49 | T2.15 | Stage inputs into the stage workspace | not started; with the `copy` port method |
+| 50 | T3.9 | Exit codes for `podFailurePolicy` | not started; with the Kubernetes dispatch adapter (slice 5) |
 | — | B2 | Q-C investigation `[INDEPENDENT]` | not started |
 
 ---
@@ -187,8 +194,6 @@ work but have different lifetimes and different modules.
   finding as `docs/refactor/temp/findings/t0_1_bigint_gate.md`, stating whether
   `FieldType.BIGINT` is viable, the per-tool type-survival table, and the answers to the "if
   this fails" branches. It resolves B1 into an A-item and is consumed by slice 2a.
-- *Windows Pro cross-check* (optional): the same command under an ArcGIS Pro Python
-  environment, with its own log; name any divergence in the finding.
 
 **what done means**
 
@@ -303,8 +308,7 @@ up.
 10. File-geodatabase version: community reports say a target fgdb at version 10.0 or below rejects
     the Pro 3.2 field types, while the docs say the fgdb version has not changed since 10.0.
     Ambiguous enough to test rather than reason about.
-11. **The exact ArcPy build and image reference**, recorded. If the Windows Pro cross-check below
-    is run, record its build too and name any divergence between the two. Test the **archive
+11. **The exact ArcPy build and image reference**, recorded. Test the **archive
     creation path** as well as scratch — B9 may put `lineage_id` on the archived product, and an
     archive written by a different code path is a different test.
 12. **The concatenation group-size case.** Measures the cost and completeness of a `CONCATENATE`
@@ -322,9 +326,9 @@ up.
 
 **Where it runs.** T0.1 is a one-off gate, not a CI step, and it runs **in the Linux production
 image**. That is the environment whose results count: production is Linux, and field-type
-behaviour is exactly the kind of thing that can differ between builds. **Windows Pro is an
-optional cross-check**, useful as a divergence detector since the team develops there, but a pass
-on Windows Pro does not substitute for a pass in the image.
+behaviour is exactly the kind of thing that can differ between builds. The ArcGIS Pro
+interpreter is not an environment of the system (ADR-0018 Direction 6), so there is no
+cross-check there.
 
 Esri documents the 53-bit limit, and says values outside it error in Pro while in other clients
 they may be rounded and break functionality:
@@ -1148,14 +1152,15 @@ because `source` already means `ExternalSource` in this repository.
 
 ## 16b. T2.12 — `TableOps.create_workspace`
 
-**status:** not started
+**status:** done (slice 1c): the port, both adapters, the conformance cases and the
+manager's call through the toolbox.
 
 **what done means** `TableOps.create_workspace(*, path: str, fmt: WorkspaceFormat) -> None`
 exists and creates one empty workspace. `WorkspaceFormat` lives in `ports/`, since a port
 signature names it; `staging/workspace.py` keeps the join rule, name legality and the name
 budget. `ScratchFileManager.create_workspaces` calls the method through the toolbox `runtime/`
 hands it, once for the stage workspace and once per operation workspace, and creates the
-sidecar directories itself. Both adapters implement it, the in-memory one by recording the
+loose-files directory itself. Both adapters implement it, the in-memory one by recording the
 workspace, and the conformance suite has its cases: the workspace exists afterwards; creating
 one that already exists is a `PortContractError`; a path whose parent is missing is an
 `EngineError` naming the tool.
@@ -1166,21 +1171,27 @@ slice 1c of `findings/implementation_plan.md`.
 
 **depends on** nothing.
 
-**decision refs** A5.7, B21.
+**decision refs** A5.7, A34, B21, B38.
 
-**doc migration** A5.7 → `ports/table_ops.py`, the `staging/scratch.py` docstring and
-`02-runtime.md` §4.2.
+**doc migration** A5.7 → ADR-0019 PC-6 and `ports/table_ops.py` (landed); the
+`staging/scratch.py` docstring and `02-runtime.md` §4.2 with the runner.
 
 ---
 
 ## 16c. T2.13 — Call identity: per-call workspace and scope namespace
 
-**status:** not started
+**status:** done (slice 1c): `Stage` computes the identities, the scratch manager renders
+them, and the stage entry binds one scratch scope and one materialiser per call in
+`runtime/stage_entry.py`. Still open here, and nothing else: the per-file check on a loose
+file, its path from the scratch root against the Windows file-path limit less the root
+allowance (A34), with the first port method that hands out such a path;
+`staging/workspace.py` checks the directory now.
 
 **what done means** `Stage` gives each `OperationCall` a call identity in declaration order:
-the operation's short name, with `_2`, `_3`, ... on repeats, and rejects at import two
-different functions (different `qualified_name`) that share a short name in one stage. The
-stage entry point binds one scratch scope per call with the call identity as its namespace,
+the stage's qualified name, `:` and the operation's short name, with `_2`, `_3`, ... on
+repeats and the first unnumbered, and rejects at import two different functions
+(different `qualified_name`) that share a short name in one stage, and one `OperationCall`
+object listed twice. The stage entry point binds one scratch scope per call with the call identity as its namespace,
 and one materialiser per call. `ScratchFileManager` renders the operation workspace from the
 call identity and raises on a repeated (trail, leaf) within one call rather than returning a
 second path. Tests: two calls of one operation in a stage get two workspaces and pairwise
@@ -1199,7 +1210,7 @@ scope's namespace and names internal handles by trail and leaf; nothing there ch
 
 **depends on** nothing.
 
-**decision refs** A29, A15.3.
+**decision refs** A29, A15.3, A34, B37.
 
 **doc migration** A29 → the `Stage` docstring in `core/pipeline.py`, the `staging/scratch.py`
 docstring and `02-runtime.md` §4.2.
@@ -1339,9 +1350,11 @@ ingests a national N50 product on every execution, so this branch runs constantl
 
 **status:** not started
 
-**what done means** The per-job lineage log is an output artifact written **pod-local and uploaded
-on success**, never streamed to shared storage — otherwise a dead attempt's records collide with
-its retry's. A job exceeding 2³²−1 mints fails loudly rather than wrapping into another
+**what done means** The per-job lineage log is an output artifact written **pod-local and copied
+to the attempt's transfer directory with the outputs, before the marker** (ADR-0021 ST-D26), never
+streamed to a shared path — otherwise a dead attempt's records collide with its retry's. Fan-in
+reads the marked attempt's log only; a failed attempt's log stays on the volume for diagnosis
+until the sweep (T3.8). The transfer substrate inside a stage is B35. A job exceeding 2³²−1 mints fails loudly rather than wrapping into another
 minter's space. If live progress is wanted it goes to a separate diagnostic channel that fan-in
 never reads.
 
@@ -1349,7 +1362,7 @@ never reads.
 
 **depends on** T3.3.
 
-**decision refs** A10.4, A10.5, A15.4.
+**decision refs** A10.4, A10.5, A15.4, B35.
 
 **doc migration** A10.4, A10.5 → the ADR from T3.3.
 
@@ -1475,6 +1488,41 @@ A9.8, A9.9 → `04-migration.md`.
 
 ---
 
+## 21b. T3.8 — Transfer-volume lifecycle: sweep, capacity, debug archive
+
+**status:** not started
+
+**what done means** The transfer volume is fixed and the platform cleans nothing (B35), so its
+whole lifecycle is this task:
+
+- **The sweep** deletes only directories of finished runs, or directories older than the longest
+  a run can take; it decides "finished" from the orchestrator's run identity and dispatch
+  registry (T3.3), never from the log artifact. Code never deletes the claim.
+- **Stage end**: the stage directory is renamed into a trash directory, which is instant, and
+  deleted in the background.
+- **Capacity**: free space is measured on the mount path (`shutil.disk_usage`), since the
+  volume's declared size is not enforced on NFS. Before a stage starts the orchestrator waits if
+  space is low rather than failing; a stage that can never fit fails with a clear error; usage
+  past a threshold warns; stage-directory size and free space are logged so capacity changes
+  rest on measured figures. The planning rule, stages running at once times 10 GB per stage at
+  most, plus leftovers, plus a margin, is the capacity input and not a constant in code.
+- **Copy time**: the copy in and out per pod is measured beside the free-space logging, against
+  A15.7's fan-out and fan-in budget, under 5 minutes and never over 15.
+- **The debug archive**: the stage directory is packed into one object and uploaded to the object
+  store on failure or on request, with retention on the store's side.
+- **Local disk per pod** for payload, outputs and scratch is a job-spec setting on the Kubernetes
+  Jobs adapter, not record text.
+
+**files touched** `orchestrator/`, `staging/transfer.py`, the Kubernetes Jobs adapter.
+
+**depends on** T3.3.
+
+**decision refs** B35, A15.7.
+
+**doc migration** nothing: the tree, the marker and fan-in's selection are ADR-0021 ST-D26.
+
+---
+
 ## 22. T4.1 — `@row_shape` types and CI check
 
 **status:** done — slice 1a, 2026-10-19 (`ports/row_shape.py`, `tests/static/test_row_shape.py`,
@@ -1597,7 +1645,7 @@ Owns B10's facade-side pieces, if B10 is adopted:
 - **the post-call assertion**: after every port call that produces or mutates a lineage-bearing
   handle, `lineage_id` exists with the declared type, and no adapter-declared duplicate of it
   exists. One `describe_fields`, no row scan. Pure Python, so it runs identically in every
-  environment, local Windows runs included;
+  environment, local runs included;
 - **no accessor to the inner port** on the facade;
 - **the `lineage/` protected contract** in `.importlinter`, with `allowed_importers` set from where
   ingest, fan-out and fan-in actually live, not from B10's minimal probe;
@@ -1741,12 +1789,15 @@ replace this acceptance text.
 - `CARRY` with no parent **fails**; it does not mint. `FOREIGN` never gets a `lineage_id` and never
   emits an edge, and a null ref column is legitimate data.
 - A test covers the `resolve_ramps` multi-output shape specifically.
+- The sweep's read of each output's id set and the minting write are measured on the ArcPy
+  adapter against A15.7 when `write_rows` lands; an attributes-only read joins the port if the
+  number says so. The sweep's read cost on the ArcPy adapter is B36.
 
 **files touched** `template_code/ag/lineage/`, `template_code/ag/runtime/stage_entry.py`.
 
 **depends on** T4.3, T3.4.
 
-**decision refs** A11.2–A11.9, A11.12, A11.14, A13.
+**decision refs** A11.2–A11.9, A11.12, A11.14, A13, A15.7, B36.
 
 **doc migration** A11.1–A11.10 and A11.14 → the new ADR on lineage. A11.4's authoring consequence
 and A11.13 → `02-runtime.md` §2.4. A11.8, A11.9, A11.12, A13 → the lineage module docstring.
@@ -1919,7 +1970,11 @@ canonical, the builders seed from the schema and orient nothing, and the marked 
 `tests/engine/arcpy/test_dataset_schema.py` and `test_shape.py` pin W23's four
 `shapeType` spellings and the multipoint explode's point output, confirmed on the image
 the same day (43 marked tests green); evidence in
-`temp/findings/slice_1b_family_orientation_evidence.md`.
+`temp/findings/slice_1b_family_orientation_evidence.md`. The catalog methods ran on the
+image on 2026-11-23 (57 marked tests green): the 14 past 43 are the 4 added on 2026-11-10
+after that run, the feature-dataset walk among them, and the 10 of the catalog, six
+conformance cases on the ArcPy parameter and four in `tests/engine/arcpy/test_catalog.py`;
+evidence in `temp/findings/slice_1c_catalog_methods_evidence.md`.
 
 **follow-up (`write_rows`):** when `TableOps.write_rows` lands, the `CreateFeatureclass`
 call in `tests/support/arcpy/gdb.py` moves into the adapter's write side, the builders call
@@ -1945,8 +2000,8 @@ A15.7 when it lands, since read cost scales with vertex count. The degenerate-ri
 refusal in `Geometry` catches only a curve that is a whole ring. W29: on the image a
 buffered polygon had no curve where the architect saw curved corners in Pro.
 
-**what done means** Three halves. The environment the ArcPy half runs in is B23, settled
-with the first marked test.
+**what done means** Three halves. The ArcPy half runs in the image (B23; ADR-0018
+Direction 6).
 
 **(1) `MINT` parents.** One case per `MINT` method: run it over a known input set, obtain the
 pairs through the Protocol's `parents=` out-param (A11.15), and assert they match the oracle. The
@@ -1966,7 +2021,7 @@ explodes a raw input that carries such a member.
 
 **(1b) Image checks.** On `arcpy-linux`: the locale decimal mark in any text the adapter parses;
 `memory\\name` scratch paths; and the keyed resolver's locators on the same goldens. Acceptance:
-the goldens replay on the image with the same pairs as on Windows.
+the goldens replay on the image with the recorded pairs.
 
 **(2) `CARRY` presence and type.** One case per `CARRY` method in A12.11 and A12.11a: assert
 `lineage_id` **exists with the declared type on each output**. This makes T0.1's type-survival
@@ -1985,9 +2040,8 @@ declared with a location (A31.5); where that parameter sits on the port is B11's
 
 **Where it runs — not a CI step.** Conformance needs ArcPy and CI has none. It **gates image
 promotion**: run in the freshly built Linux image, triggered by image rebuilds and by changes under
-`adapters/arcpy/`. It is also runnable **locally against Windows Pro**, as a convenience and a
-divergence detector, and in the image under Docker. It is not a pre-commit hook, for the same
-reason it is not CI.
+`adapters/arcpy/`. It is also runnable locally, in the image under Docker
+(`docs/contributing/testing.md`). It is not a pre-commit hook, for the same reason it is not CI.
 
 **Licence activation:** settled at image build (2026-11-05). The test run needs no step of its
 own, so the promotion gate can run wherever the image runs.
@@ -2198,6 +2252,30 @@ spent on verification rather than assumed.
 **decision refs** A15.4, A6.
 
 **doc migration** A15.4 → the lineage module docstring and `02-runtime.md` §7.
+
+---
+
+## 37b. T5.5 — Legacy geometry checks as findings
+
+**status:** not started
+
+**what done means** The `geometry_validation/` checks run in the new runtime and check what
+they check today, 1:1; how and where they run is new. Each partition pod runs them on its
+data between operations and writes the result into its attempt directory (ADR-0021
+ST-D26). Fan-in reads the marked attempts, takes the worst grade across pods, grades the
+merged output, runs the seam check between partitions, and writes the result as findings
+in the stage record, as it does for warnings. Fan-in is the one component that sees every
+partition. An error aborts the run; a warning is reviewed after the run. The tests show
+that a grade does not depend on the partition count. B39's open points, a pass record,
+structured fields and where the orchestrator gates, are decided with the first check.
+
+**files touched** `core/findings.py`, the pod entry and fan-in under `runtime/`.
+
+**depends on** T5.1.
+
+**decision refs** B39.
+
+**doc migration** B39 → ADR-0021 and `core/findings.py` when decided.
 
 ---
 
@@ -2464,6 +2542,118 @@ should see. A directory counts as done when `ruff check` on it passes with no ba
 
 ---
 
+## 46. T7.8 — `02-runtime` and `03-architecture` without placement or the cloud
+
+**status:** not started. Done before slice 1c merges.
+
+**what done means** The two narrative documents describe one environment, as ADR-0018
+Direction 6, AR-5 and AR-R9 to AR-R11 decide, and no passage argues from a second one. The
+sections that do today, each rewritten or removed:
+
+- `02-runtime.md` §1, the sentence "compute placement per tag group".
+- §3, "placement follows from input locations" among the reasons IO must be declared.
+- §4.1, the scopes table: the archive substrate is the object store, Scality S3; the
+  intra-stage substrate is the shared volume (ADR-0021 ST-D26).
+- §4, the scratch dump's "goes to the runtime environment's storage" paragraph and its argument
+  from cloud placement.
+- §5.1, the placement row of the table and "only one direction needs guarding", which assumes a
+  cloud side.
+- §5.3, removed: placement is per nothing. The heading goes with it, so every citation of
+  `#53-placement-is-per-pipeline` is re-pointed first.
+- §5.4, "forces the pipeline on-prem" and "runs on-prem forever": classification still forces
+  nothing about where a stage runs; it decides where a product may be stored.
+- §5.5, publication as "physically the on-prem → cloud copy": publication is the copy to the
+  product's declared location.
+- §11 open items: cluster topology, on-prem to GCS with credentials and the shared filesystem's
+  availability are settled (ADR-0018 Direction 6, ADR-0021 ST-D26) and leave the list.
+- `03-architecture.md` §1, the external-system table: GCS and "Kubernetes, two clusters" go;
+  SKIP, one cluster, and the shared volume come in. The sentence after it that cites
+  `02-runtime` §5 for legality is re-pointed to ADR-0021 ST-D5.
+
+The terminology rows that anchor into the rewritten sections: **classification** moves to the
+authority ADR-0021 ST-D5, and **pod-local** to ADR-0021 ST-D23, because an ADR states each.
+**run-scratch** and **archive** stay on `02-runtime` §4.1, which this task rewrites in place
+under the same heading, because no ADR defines the storage scopes. **placement** is already
+retired. The check-terminology hook is the acceptance for the anchors.
+
+Not in this task: §2.5 and the example's locations, which are already rewritten; the fixtures'
+`gs://` locations and their docstrings, which belong to the destinations item.
+
+**files touched** `docs/refactor/02-runtime.md`, `docs/refactor/03-architecture.md`,
+`docs/terminology.md`.
+
+**depends on** nothing; the decisions it applies are recorded.
+
+**decision refs** ADR-0018 Direction 6, AR-5, AR-R9; ADR-0021 ST-D5, ST-D23, ST-D26.
+
+**doc migration** none; this task is the migration.
+
+---
+
+## 47. T2.14 — `open_session` contains the engine's import
+
+**status:** done (slice 1c), in the pull request that lands `ag.runtime.pod_entry` and
+`ag.runtime.local`. The unit tests reach the import step through a meta path finder in
+`tests/support/fake_arcpy.py` that serves the fake engine for `import arcpy` and writes
+into `__main__` what the engine's import writes, so the real `open_session` runs end to
+end without the engine. The image probe is prepared: the marked suite under
+`tests/conformance` and `tests/engine`, with one session per test process from
+`tests/support/arcpy/session.py`, since the refusal would otherwise fire on the second
+fixture; `tests/conftest.py` answers whether ArcPy is installed through `find_spec`, so
+collection imports nothing. The probe's result is the architect's to paste into
+`findings/slice_1c_stage_entry_evidence.md`.
+
+**what done means** `open_session` (`src/ag/adapters/arcpy/session.py`) is the process's
+first engine import and contains it (ADR-0018 AR-D27): it snapshots the `__main__` namespace
+before the import, restores afterwards every name the import added or rebound, and refuses,
+as an adapter defect and not an `EngineError`, when the engine is already imported, since a
+snapshot taken after that import protects nothing. The engine's effect on `__main__`, as
+recorded in `slice_1b_read_rows_timing_evidence.md`: `arcpy`, `math`, `numpy`, `sys` and
+`time` added, `datetime` rebound to the module; the restoration covers the rebinding as well
+as the additions.
+
+- Unit tests on the fake engine: the refusal fires when the engine is already imported; a
+  name bound in `__main__` before `open_session` is the same object after it, and a name the
+  import added is gone. How the tests reach the import step under the fake is the
+  implementer's design and is presented with the change.
+- A break-once case for the refusal in `tools/break_once/cases/arcpy_session.py`, a file
+  that needs an explicit request by name.
+- The image probe: the marked suite under `tests/conformance` and `tests/engine` passes with
+  the snapshot, the restoration and the refusal in place, output pasted by the architect
+  into the evidence file of the pull request that lands this, before the guard is called
+  verified.
+
+Fallback: if the probe shows the restoration breaks the engine, the response becomes the
+module convention alone, and AR-D27 changes only on the architect's approval of the new text.
+
+**follow-up (`EngineError` messages), resolved:** `guard` put the `ExecuteError` text in
+the exception message and again as the first of `tool_messages`, and `GetMessages` repeats
+the same lines with the start and failed stamps, so an engine failure printed its lines
+three times (seen in `findings/slice_1c_catalog_methods_evidence.md`). Now, on
+`ExecuteError`, `tool_messages` is the drained buffer alone, since the buffer holds the
+exception's text; on the two exact classes the exception's text is the one message; the
+message keeps `arcpy: <what> failed: <error>`. `ErrorContext` did not change shape.
+`tests/engine/arcpy/test_session.py` asserts that each line of the exception's text occurs
+once among the messages, so the pasted output shows the shape.
+
+**files touched** `src/ag/adapters/arcpy/session.py`, `src/ag/adapters/errors.py`,
+`tests/unit/adapters/arcpy/test_session.py`, `tests/unit/adapters/arcpy/test_open_session.py`,
+`tests/support/fake_arcpy.py`, `tests/support/arcpy/session.py`, `tests/conftest.py`,
+`tests/conformance/conftest.py`, `tests/engine/arcpy/conftest.py`,
+`tools/break_once/cases/arcpy_session.py` (explicit request), the evidence file of the pull
+request that lands it.
+
+**depends on** nothing; the session exists. The entries (`findings/implementation_plan.md`
+§7.5) depend on it.
+
+**decision refs** ADR-0018 AR-D23, AR-D25, AR-D27.
+
+**doc migration** `tools/engine/__init__.py` and `docs/contributing/testing.md` keep the
+module form for tools and cite AR-D27 for why it is a fallback and not the rule. Not yet
+done: both files need an explicit request by name.
+
+---
+
 # Found while writing this
 
 Open items noticed during transcription. **None of these are resolved.** They are listed rather
@@ -2525,3 +2715,70 @@ than decided, per the constraint on this pass.
 
 **deferred** B26, failure isolation for payloads: out of scope for the refactor, recorded for
 the orchestrator design.
+
+---
+
+## 48. T7.9 — Name-length report `[INDEPENDENT]`
+
+**status:** not started. Lives under `tools/`, so its build needs the architect's explicit
+request by name.
+
+**what done means** A report-only tool, with no runtime warning, that reads the declared
+pipelines and lists every stage identity, operation function name, scope label and handle
+name by length bucket (15, 20, 25 and so on), each with its file and line; and, for each
+stage, the longest operation workspace name it would render and its room under
+`WORKSPACE_NAME_LIMIT` (`staging/workspace.py`). It tells an author where a trail will be
+shortened or a workspace name refused before a pod does. When it lands,
+`docs/user_guide/scratch.md` gains a section on running it, so the guide names the tool and
+not the other way round.
+
+**files touched** a module under `tools/` (explicit request), `docs/contributing/`,
+`docs/user_guide/scratch.md`.
+
+**depends on** T2.13.
+
+**decision refs** A29, A34.
+
+---
+
+## 49. T2.15 — Stage inputs into the stage workspace
+
+**status:** not started. Lands with the `copy` port method
+(`findings/implementation_plan.md` §3.1 queues it behind Task C, `merge`, `densify`,
+`simplify`, T2.7, T2.5 and `normalize_layer_name`), whose first caller this is.
+
+**what done means** The stage entry copies every stage input from where it is read into the
+stage workspace, at the path the scratch manager materialised for its handle, through the
+port and before the first operation; `runtime/stage_entry.py` keeps the presence check and
+`StageInputMissing` behind the copy. Until this lands the local runner cannot complete a
+stage with inputs: `python -m ag.runtime.local` stops at the input check, and the tests put
+inputs in place through test support (`tests/unit/runtime/test_stage_entry.py` seeds the
+store at the materialised path). The slice 5 `stage_down` wraps the same step with the
+transfer from the volume.
+
+**files touched** `src/ag/runtime/stage_entry.py`, `tests/unit/runtime/test_stage_entry.py`,
+`tools/break_once/cases/runtime.py` (explicit request).
+
+**depends on** the `copy` port method; no task id.
+
+**decision refs** ADR-0018 AR-D25; ADR-0021 ST-D26.
+
+---
+
+## 50. T3.9 — Exit codes for `podFailurePolicy`
+
+**status:** not started. Lands with the Kubernetes dispatch adapter (slice 5), which is its
+first consumer.
+
+**what done means** Both entries map an exception leaving `run_stage` to the exit code of
+its class (`findings/implementation_plan.md` §6.3: contract 2, engine 3, lineage 4,
+runtime 5, adapter defect 6) in one place, and the orchestrator's `podFailurePolicy` reads
+them. Until this lands both entries let the exception propagate, so a failed pod exits
+non-zero with the traceback and no class.
+
+**files touched** `src/ag/runtime/pod_entry.py`, `src/ag/runtime/local.py`, the
+orchestrator's Job template.
+
+**depends on** the dispatch adapter (ADR-0018 AR-D26); nothing in the runtime.
+
+**decision refs** ADR-0018 AR-D25, AR-D26.

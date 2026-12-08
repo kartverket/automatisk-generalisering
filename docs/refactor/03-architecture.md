@@ -460,7 +460,11 @@ What the contracts cannot see is covered elsewhere, as `project_tree.md` §6.1 l
 environment reads and imports by string by `tools/scan_sources.py` (also a static test); the
 reach-through `tb.geometry._port` by ruff `SLF001` over `generalization/`; the tools-only rule
 for `session.py` by the ArcPy stub; class contents by `tests/static/test_adapter_groups.py`
-(slice 1a).
+(slice 1a). The fake's import contract (row 18) is completed by `runtime/stage_ref.py`, the
+one import by string: it refuses a reference under `ag.adapters.fakes.` or `ag.runtime.`
+and any module outside `ag.generalization.` before importing, and checks the imported
+module's name again, since a string from the command line is the one import no contract
+sees (ADR-0018 AR-D11, AR-D25).
 
 ### 4.3 Port layering and thick adapters
 
@@ -495,6 +499,14 @@ class Toolbox:
     graph: GraphOps
 ```
 
+**Composition.** `runtime/compose.py` is the one place a `Toolbox` is assembled:
+`build_toolbox(ports=PortSet(...))` takes instances typed by their Protocols and never an
+adapter name. `compose.arcpy_ports()` builds the set over the ArcPy adapter on the session it
+opens, the process's first engine import; `runtime/local.py` builds the same set over the fake,
+which it alone may import. The stage entry, `runtime/stage_entry.run_stage`, takes the
+toolbox as a parameter, so the K-invariance harness and a local run drive the same function
+the pod does (ADR-0018 AR-D11, AR-D25).
+
 
 ### 4.5 The driving side
 
@@ -502,6 +514,11 @@ class Toolbox:
 
 The driving side: ADR-0018 AR-D4; the primary port: AR-R5. Cockburn names a test harness as the natural primary adapter and isolated-mode execution as
 the pattern's ultimate payoff.
+
+The two entry modules are the driving adapters on the runtime side: the pod entry,
+`ag.runtime.pod_entry`, and the local runner, `ag.runtime.local`, each read the settings
+once, compose the toolbox and call the stage entry's one function; neither branches on where
+it runs (ADR-0018 AR-D25).
 
 ### 4.6 Adapter-internal scratch
 

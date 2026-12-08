@@ -3,7 +3,10 @@
 What: `FakeEngine`, a `ModuleType` that the unit tests install as `arcpy` through
 `sys.modules` and hand to the session, so the group modules and the session see one
 engine; `FakeDataset`, what it holds per path; `seed`, which writes an engine-neutral
-case to it with the port's field types mapped to the engine's names.
+case to it with the port's field types mapped to the engine's names; `engine_import`,
+under which `import arcpy` serves a `FakeEngine` through a meta path finder and writes
+into `__main__` what the engine's import writes, so `open_session` runs end to end
+without the engine and the process is left as it was.
 
 How: rows are dicts keyed by field name and by the adapter's two cursor tokens, which
 are imported, as the engine's type, data-type and shape-type names are, each the
@@ -11,22 +14,35 @@ adapter's own table inverted, so the fake spells nothing of the adapter's twice;
 engine's strings are the marked run's to confirm. A toolbox is a namespace
 whose attributes are the tools, the structure `run_tool` resolves a dotted name against,
 and a tool records itself under that path. A search cursor over an unknown name raises
-`RuntimeError` and Describe of an unknown path `OSError`, as the engine's do; a tool records its keyword arguments,
+`RuntimeError` and Describe of an unknown path `OSError`, as the engine's do; `Exists`
+answers for a dataset, a workspace or a feature dataset, and raises `RuntimeError` when
+`failures` names it; a tool records its keyword arguments,
 raises `FakeExecuteError` when `failures` names it, and otherwise does the least that
 lets the adapter continue: the
 select tools copy every row and keep the clause, the explode tool writes the children
 `children` scripts for each parent, or one child per row, and adds the fields named in
-`reference_fields`, `ORIG_FID` unless a test says otherwise. Nothing here evaluates SQL
+`reference_fields`, `ORIG_FID` unless a test says otherwise, and the file geodatabase
+tool records a workspace at the folder and the name with the suffix appended, as the
+engine does. Nothing here evaluates SQL
 or geometry; the engine's behaviour is the marked run's to confirm.
 """
 
 from __future__ import annotations
 
+import datetime
+import importlib.abc
+import importlib.machinery
+import importlib.util
+import math
+import sys
+import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from types import ModuleType, SimpleNamespace, TracebackType
 from typing import Self
 
+from ag.adapters.arcpy.session import MAIN_MODULE
 from ag.adapters.arcpy.support.dataset_schema import (
     DATA_TYPES,
     FIELD_TYPES,
@@ -38,9 +54,11 @@ from ag.adapters.arcpy.support.dataset_schema import (
 )
 from ag.adapters.arcpy.support.dataset_writer import ADD_FIELD_TYPES, MIGRATION_TOOL
 from ag.adapters.arcpy.support.geometry_values import WKB_TOKEN
+from ag.adapters.arcpy.table_ops.catalog import FILE_GDB_TOOL
 from ag.core.types import DataType
 from ag.ports.attributes import FieldType
 from ag.ports.geometry import GeometryFamily
+from ag.ports.workspace_format import WorkspaceFormat
 from tests.support.cases import DatasetCase
 from tests.support.wkb import to_wkb
 
@@ -238,7 +256,10 @@ class FakeEngine(ModuleType):
             CreateTable=self._create_table,
             AddField=self._add_field,
             DeleteField=self._delete_field,
-            **{MIGRATION_TOOL.split(".")[1]: self._migrate_date_field},
+            **{
+                MIGRATION_TOOL.split(".")[1]: self._migrate_date_field,
+                FILE_GDB_TOOL.split(".")[1]: self._create_file_gdb,
+            },
         )
         self.analysis = _Toolbox(
             self, "analysis", Select=self._select, TableSelect=self._select
@@ -263,6 +284,15 @@ class FakeEngine(ModuleType):
             raise RuntimeError(self.failures["AddFieldDelimiters"])
         self.quoted.append((datasource, field))
         return f'"{field}"'
+
+    def Exists(self, path: str) -> bool:
+        if "Exists" in self.failures:
+            raise RuntimeError(self.failures["Exists"])
+        return (
+            path in self.datasets
+            or path in self.workspaces
+            or path in self.feature_datasets
+        )
 
     def Describe(self, path: str) -> SimpleNamespace:
         dataset = self.datasets.get(path)
@@ -368,6 +398,10 @@ class FakeEngine(ModuleType):
             if found.name == date_fields:
                 found.precision = FRACTION_PRECISION
 
+    def _create_file_gdb(self, *, out_folder_path: str, out_name: str) -> None:
+        path = f"{out_folder_path}/{out_name}{WorkspaceFormat.FILE_GDB.suffix}"
+        self.workspaces[path] = FILE_GDB_PROG_ID
+
     def _delete_field(self, *, in_table: str, drop_field: str) -> None:
         dataset = self.dataset(in_table)
         dataset.fields = [f for f in dataset.fields if f.name != drop_field]
@@ -423,3 +457,81 @@ def seed(
         dataset.rows.append(values)
     engine.datasets[path] = dataset
     return dataset
+
+
+ENGINE_ADDS: Mapping[str, object] = {
+    "math": math,
+    "numpy": SimpleNamespace(),
+    "sys": sys,
+    "time": time,
+}
+"""What the engine's import adds to `__main__`, as the timing run recorded it; `numpy` is a
+stand-in object, since the fake has no numpy to add."""
+
+ENGINE_REBINDS: Mapping[str, object] = {"datetime": datetime}
+"""What the engine's import rebinds in `__main__`: `datetime` to the module."""
+
+
+class _FakeEngineLoader(importlib.abc.Loader):
+    """Serves one `FakeEngine` as the module and writes into `__main__` as the engine does."""
+
+    def __init__(self, engine: FakeEngine, *, main: dict[str, object]) -> None:
+        self._engine = engine
+        self._main = main
+
+    def create_module(self, spec: importlib.machinery.ModuleSpec) -> ModuleType | None:
+        return self._engine
+
+    def exec_module(self, module: ModuleType) -> None:
+        self._main.update(ENGINE_ADDS)
+        self._main.update(ENGINE_REBINDS)
+        self._main[module.__name__] = module
+
+
+class _FakeEngineFinder(importlib.abc.MetaPathFinder):
+    """Answers `import arcpy` with the fake; every other name passes to the next finder."""
+
+    def __init__(self, engine: FakeEngine, *, main: dict[str, object]) -> None:
+        self._engine = engine
+        self._main = main
+
+    def find_spec(
+        self,
+        fullname: str,
+        path: Sequence[str] | None,
+        target: ModuleType | None = None,
+    ) -> importlib.machinery.ModuleSpec | None:
+        if fullname != self._engine.__name__:
+            return None
+        return importlib.util.spec_from_loader(
+            fullname, _FakeEngineLoader(self._engine, main=self._main)
+        )
+
+
+_ABSENT = object()
+
+
+@contextmanager
+def engine_import(engine: FakeEngine) -> Iterator[None]:
+    """`import arcpy` serves `engine` and writes into `__main__` as the engine's import
+    does. On exit `sys.modules` and `__main__` are as they were, whatever the body did,
+    so a test of `open_session` leaves the process clean even when the session fails."""
+    main = vars(sys.modules[MAIN_MODULE])
+    main_before = dict(main)
+    module_before = sys.modules.get(engine.__name__)
+    finder = _FakeEngineFinder(engine, main=main)
+    sys.meta_path.insert(0, finder)
+    try:
+        yield
+    finally:
+        sys.meta_path.remove(finder)
+        for name in list(main):
+            if name not in main_before:
+                del main[name]
+        for name, value in main_before.items():
+            if main.get(name, _ABSENT) is not value:
+                main[name] = value
+        if module_before is None:
+            sys.modules.pop(engine.__name__, None)
+        else:
+            sys.modules[engine.__name__] = module_before

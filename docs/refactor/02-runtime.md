@@ -106,7 +106,8 @@ because an operation that knew its halo could behave differently near a partitio
 ### 2.2 Data objects
 
 Three kinds of thing, in two leaf modules plus the pipeline. Collapsing any two loses
-something.
+something. The locations below are illustrative; the declared ones are in `sources.py` and
+`products.py`.
 
 ```python
 # ── sources.py — every external source in the project, one declaration each ──
@@ -116,9 +117,9 @@ NVDB_ROADS  = ExternalSource(dataset="NVDB_Roads", scale=Scale.RAW,
 
 # ── products.py — every published identity, one declaration each ─────────────
 N50_BUILDING_POLYGONS = ProductIdentity(scale=Scale.N50, dataset="BuildingPolygons",
-                                        location="gs://kv-products/n50/building_polygons.gdb")
+                                        location="s3://kv-products/n50/building_polygons.gdb")
 N100_BUILDING_POLYGONS = ProductIdentity(scale=Scale.N100, dataset="BuildingPolygons",
-                                         location="gs://kv-products/n100/building_polygons.gdb")
+                                         location="s3://kv-products/n100/building_polygons.gdb")
 
 # ── the pipeline's own objects module ────────────────────────────────────────
 SELECTED  = Derived("selected_polygons",  origin=(N50_BUILDING_POLYGONS,))
@@ -253,11 +254,9 @@ It owns exactly two things: the stage membership list, and the publication list.
 legality are *not* among them — those live in `sources.py` and `products.py`, one declaration
 per identity for the whole project.
 
-Its `external_inputs` is a derived property over its stages, not a declaration — a hand-written
-list would go stale, and since placement is its only consumer, a stale list means a pipeline
-silently scheduled in the wrong environment. It covers both kinds of origin root, because
-placement is a reachability question: reading an `s3://` published product pins a pipeline
-on-prem for exactly the same reason as reading an `s3://` external source.
+It carries no list of external inputs. Legality is per object, computed over the stage wiring
+(ADR-0021 ST-D5), and where a run executes is not a property of a pipeline (ADR-0018
+Direction 6).
 
 ### 2.6 Declarations must be constructible without touching data
 
@@ -374,30 +373,64 @@ The ScratchFileManager owns every path in the pod scratch root, and nothing else
   read what operation A wrote, so these cannot live in a per-operation workspace.
 - **Operation workspaces** — internal scratch. Names carry the trail below the operation.
 
-Putting the operation name in the *workspace* rather than the layer name buys back a level of
-name budget and organizes the scratch dump for free.
+Putting the call in the *workspace* rather than the layer name keeps the whole layer-name
+budget for the trail and organizes the scratch dump for free. A workspace name is the rendered
+stage or call identity (A29) and the pod's stem, the role with the partition index; for the
+stage `n100/road/thin_roads` on partition pod 3:
 
 ```
-/tmp/n100_road_network_part00003.gdb/                       declared handles
-/tmp/n100_road_network_part00003/                           loose files (.lyrx, .csv, logs)
-/tmp/n100_road_network_part00003__thin_road_network.gdb/
+/tmp/n100_road_thin_roads__pod00003.gdb/                    declared handles
+/tmp/n100_road_thin_roads__pod00003/                        loose files (.lyrx, .csv, logs)
+/tmp/n100_road_thin_roads_dissolve__pod00003.gdb/           one call's internal scratch
     dissolved
     build_topology__nodes
     build_topology_2__nodes
+/tmp/n100_road_thin_roads_dissolve_2__pod00003.gdb/         the second call of the same operation
 ```
 
 **Nest in the name, not the path.** A trail rendered as a layer-name prefix gives the full
 provenance while keeping paths two segments deep. Four levels is about 74 characters against a
 160-character file-GDB limit.
 
-**Compute the name budget, do not hardcode it.** On Linux only the 160-character layer limit
-applies. On Windows it is `min(160, 260 − len(workspace) − 1)`, so a deep developer root makes
-`MAX_PATH` bind first. Computing it turns a mysterious ArcPy failure into a clear message.
+**Every name opens on Windows (A34).** Names are ASCII letters, digits and underscores starting
+with a letter or underscore, checked once where a name joins a path and refused rather than
+rewritten. A layer name is at most 160 characters and counts toward no path limit. A workspace
+name is bounded so that the geodatabase's longest internal file fits a Windows file path of
+259 characters under a root allowance of 100, which also keeps every folder under 247; the
+loose-files directory is the workspace name without its suffix and is covered by the same
+bound. The checks run on every pod and are measured, not assumed
+(`temp/findings/slice_1c_scratch_manager_evidence.md`).
 
-**Error, never truncate**, on over-budget names — truncation silently collides. When trails do
-start exceeding budget, render first-two + `t<hash8>` + last-two; the manager's manifest maps
-every rendered name to its full trail, so an elided name stays readable. That change lives in
-one function.
+**Names are unique without regard to case.** The engine treats two names that differ only in
+case as one and, with overwrite on, the second silently replaces the first. The manager keys
+every path it issues on its casefolded form: a repeated (trail, leaf) within one call raises,
+two declared handles whose names differ only in case raise, and any two of the stage and the
+call identities whose rendered workspace names agree without regard to case raise.
+
+**Shorten by whole labels, never cut.** A rendered layer name of 160 characters or less is used
+as it is. A longer one keeps its leaf, then as many labels as fit from the leaf backwards, then
+the first label if there is room, and carries a twelve-digit window of the SHA-256 digest of
+the casefolded full name where labels were dropped: `<first>__t<digits>__<kept>__<leaf>`. The
+decision reads that name alone, so a name that fits is never changed by its neighbours. When
+the shortened name is already issued for a different trail, the manager takes the next window
+of the digest and raises only when all five are taken; a repeated trail is still the collision
+error. The manifest records every issued path with its call, trail, leaf and window, so a
+shortened name is always readable back. Workspace names are never shortened: they keep their
+limit and its error. A leaf too long to sit beside the digest raises, since its length is the
+author's choice.
+
+**The manager names, the port creates.** `create_workspaces` creates the stage workspace and one
+workspace per call through `TableOps.create_workspace` on the toolbox the runtime hands it, so
+staging imports no engine (A5.7), and makes the loose-files directory itself; a taken path is
+refused, never reused. The manager also names the manifest's path, at the root beside the
+workspaces, the one path under the root that is neither a workspace nor a loose file.
+
+**The stage entry binds one scope per call.** `runtime/stage_entry.py` materialises every
+declared handle once, creates the workspaces, checks the stage inputs are present, and hands
+each call one `ScratchScope` from `scope_for` with the call identity as its namespace and one
+materialiser, so two calls of one operation get two workspaces and two sets of internal handles
+(A29). After each operation it asks `TableOps.exists` and `data_type_of` for every declared
+output and raises `OutputMissing` naming the call.
 
 **Repeated scope labels auto-index** (`build_topology`, `build_topology_2`), because the same
 helper is legitimately called twice. First occurrence unnumbered. A repeated *leaf* name within
@@ -407,9 +440,8 @@ one scope is an error — that is a genuine mistake.
 Determinism buys something concrete: the same failure produces the same path, and two runs'
 file listings diff. Run isolation lives in the `run_id` in the remote path.
 
-**A workspace is a workspace.** A `.gdb` is a directory of feature classes, a `.gpkg` a file of
-tables, a plain directory holds shapefiles. The manager owns the join rule; an operation never
-learns which is in use.
+**A workspace is a workspace.** The manager owns the join rule and `staging/workspace.py` the
+one format; an operation never learns which is in use.
 
 ### 4.3 Scratch dump
 
@@ -431,6 +463,19 @@ The same argument covers payloads and stage outputs, which is why it is stated o
 Keep per-pod workspaces separate rather than merging: knowing which partition misbehaved is
 most of the diagnostic value. Ship the trail manifest alongside, and share a prefix with the
 run metadata so one download gets counts, timings, drift, and the features they describe.
+
+**How the dump runs.** `staging/transfer.dump_scratch` writes the manifest as JSON at the
+manager's manifest path first, keyed by issued path with each entry's call, trail, leaf and
+digest window, then uploads every entry of the scratch root through `ArchiveClient`, one
+upload per entry, to `scratch_dump_location`: the run-scratch root, the run id, the stage's
+qualified name, `_scratch` and the pod stem. A geodatabase crosses as the directory tree it
+is; nothing is packed in the pod, since packing belongs to a client over an object store. The
+filesystem client replaces a destination that exists, so a retried attempt leaves the later
+dump. The dump runs whether the operations succeeded or failed, under `ScratchDumpPolicy`,
+and the stage entry deletes the root afterwards unless the settings keep it.
+
+A dump opens on Windows without an exporter: every name and path in it meets A34's rules, which
+[§4.2](#42-scratch-workspaces-and-naming) states.
 
 ### 4.4 Retention is the resume window
 

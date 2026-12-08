@@ -1,8 +1,8 @@
 """Names and enums shared across the planning layer.
 
 What: the string aliases for the open-ended names, and the closed sets the system
-reasons over: scales, objects, data types, input roles, classification, environment and
-storage scope.
+reasons over: scales, objects, data types, input roles, classification, environment,
+storage scope and pod role.
 
 Why: the aliases are `TypeAlias` rather than `NewType` because every one of them is a
 string at every boundary (configuration, object storage keys, job labels) and `NewType`
@@ -22,15 +22,22 @@ DatasetName: TypeAlias = str
 StageName: TypeAlias = str
 OperationName: TypeAlias = str
 
+CallIdentity: TypeAlias = str
+"""One run of one operation in a stage: the stage's qualified name, a separator and the
+operation's short name, numbered on repeats. `Stage` computes it, the call's scratch scope
+carries it as its namespace, and the scratch manager renders it into a workspace name."""
+
 ParamName: TypeAlias = str
 """A keyword name in an operation function's signature."""
 
 Location: TypeAlias = str
-"""A storage URI for a remote scope; the scheme selects the archive client.
+"""A storage location for a remote scope.
 
-Today `"s3://bucket/path"` for the on-prem object store and `"gs://bucket/path"` in
-cloud; a shared filesystem, if the platform offers one, is another scheme and another
-client. Pod-local paths are carried by materialised handles, never by locations.
+The composition root routes it to an archive client by its form: `"s3://bucket/path"`
+to the object store, a filesystem location to the filesystem client, for a local run,
+including its scratch dump. Transfer inside a stage goes through transfer directories on
+the volume (ADR-0021 ST-D26), never through locations. Pod-local paths are carried by
+materialised handles, never by locations.
 """
 
 RunId: TypeAlias = str
@@ -179,13 +186,6 @@ class Classification(Enum):
         return self.join(storage) is storage
 
 
-class Environment(Enum):
-    """Where pods run. Determined by reachability, not by classification."""
-
-    ON_PREM = "on_prem"
-    ON_CLOUD = "on_cloud"
-
-
 class StorageScope(Enum):
     """Which namespace an edge crosses. Derived from stage tags, never declared.
 
@@ -201,3 +201,18 @@ class StorageScope(Enum):
     INTRA_STAGE = "intra_stage"
     RUN_SCRATCH = "run_scratch"
     ARCHIVE = "archive"
+
+
+class PodRole(Enum):
+    """Which pod of a stage is running: the three segments ADR-0021 ST-D26 gives a
+    stage's transfer directories.
+
+    Why: the scratch manager renders the role into every workspace name it writes, and
+    the pod entry reads it to choose what the pod does; one closed set in `core/` keeps
+    the two spellings equal. `POD` is the partition pod and the only role that carries an
+    index.
+    """
+
+    FAN_OUT = "fan_out"
+    POD = "pod"
+    FAN_IN = "fan_in"
