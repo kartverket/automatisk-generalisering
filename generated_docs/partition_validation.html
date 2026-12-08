@@ -1,0 +1,314 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>partition_validation package &mdash; Automatisk Generalisering 0.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/custom.css" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=d45e8c67"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="paths module" href="paths.html" />
+    <link rel="prev" title="main_on_prem module" href="main_on_prem.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            Automatisk Generalisering
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="custom_tools.html">custom_tools package</a></li>
+<li class="toctree-l1"><a class="reference internal" href="env_setup.html">env_setup package</a></li>
+<li class="toctree-l1"><a class="reference internal" href="file_manager.html">file_manager package</a></li>
+<li class="toctree-l1"><a class="reference internal" href="generalization.n100.building.html">generalization.n100.building package</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="modules.html">automatisk-generalisering</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="composition_configs.html">composition_configs package</a></li>
+<li class="toctree-l2"><a class="reference internal" href="conf.html">conf module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="config.html">config module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="custom_tools.html">custom_tools package</a></li>
+<li class="toctree-l2"><a class="reference internal" href="data_orchestrator.html">data_orchestrator package</a></li>
+<li class="toctree-l2"><a class="reference internal" href="data_orchestrator_2.html">data_orchestrator_2 package</a></li>
+<li class="toctree-l2"><a class="reference internal" href="env_setup.html">env_setup package</a></li>
+<li class="toctree-l2"><a class="reference internal" href="file_manager.html">file_manager package</a></li>
+<li class="toctree-l2"><a class="reference internal" href="generalization.html">generalization package</a></li>
+<li class="toctree-l2"><a class="reference internal" href="generate_pyvis_docu.html">generate_pyvis_docu module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="main_on_prem.html">main_on_prem module</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">partition_validation package</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#submodules">Submodules</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#module-partition_validation.feature_checker_base">partition_validation.feature_checker_base module</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#partition_validation.feature_checker_base.FeatureChecker"><code class="docutils literal notranslate"><span class="pre">FeatureChecker</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#module-partition_validation.feature_checker_factory">partition_validation.feature_checker_factory module</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#partition_validation.feature_checker_factory.FeatureCheckerFactory"><code class="docutils literal notranslate"><span class="pre">FeatureCheckerFactory</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#module-partition_validation.line_feature_checker">partition_validation.line_feature_checker module</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#partition_validation.line_feature_checker.LineFeatureChecker"><code class="docutils literal notranslate"><span class="pre">LineFeatureChecker</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#partition-validation-partition-analyzer-module">partition_validation.partition_analyzer module</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#module-partition_validation.point_feature_checker">partition_validation.point_feature_checker module</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#partition_validation.point_feature_checker.PointFeatureChecker"><code class="docutils literal notranslate"><span class="pre">PointFeatureChecker</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#module-partition_validation.polygon_feature_checker">partition_validation.polygon_feature_checker module</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#partition_validation.polygon_feature_checker.PolygonFeatureChecker"><code class="docutils literal notranslate"><span class="pre">PolygonFeatureChecker</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#module-partition_validation.unique_identificator">partition_validation.unique_identificator module</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#partition_validation.unique_identificator.add_persistent_id"><code class="docutils literal notranslate"><span class="pre">add_persistent_id()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#module-partition_validation">Module contents</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="paths.html">paths module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="temp_skip_folder.html">temp_skip_folder package</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tests.html">tests package</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tests_legacy.html">tests_legacy package</a></li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">Automatisk Generalisering</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="modules.html">automatisk-generalisering</a></li>
+      <li class="breadcrumb-item active">partition_validation package</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/generated_docs/partition_validation.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="partition-validation-package">
+<h1>partition_validation package<a class="headerlink" href="#partition-validation-package" title="Link to this heading"></a></h1>
+<section id="submodules">
+<h2>Submodules<a class="headerlink" href="#submodules" title="Link to this heading"></a></h2>
+</section>
+<section id="module-partition_validation.feature_checker_base">
+<span id="partition-validation-feature-checker-base-module"></span><h2>partition_validation.feature_checker_base module<a class="headerlink" href="#module-partition_validation.feature_checker_base" title="Link to this heading"></a></h2>
+<dl class="py class">
+<dt class="sig sig-object py" id="partition_validation.feature_checker_base.FeatureChecker">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">partition_validation.feature_checker_base.</span></span><span class="sig-name descname"><span class="pre">FeatureChecker</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">feature_layer</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">area_fc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id_field</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">temp_layer_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'temp_layer'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/partition_validation/feature_checker_base.html#FeatureChecker"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#partition_validation.feature_checker_base.FeatureChecker" title="Link to this definition"></a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">ABC</span></code></p>
+<p>Base class for feature type-specific partition analysis.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="partition_validation.feature_checker_base.FeatureChecker.analyze">
+<span class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">analyze</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/partition_validation/feature_checker_base.html#FeatureChecker.analyze"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#partition_validation.feature_checker_base.FeatureChecker.analyze" title="Link to this definition"></a></dt>
+<dd><p>Analyze the feature layer against the area geometry.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Dictionary containing analysis results specific to feature type</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+<section id="module-partition_validation.feature_checker_factory">
+<span id="partition-validation-feature-checker-factory-module"></span><h2>partition_validation.feature_checker_factory module<a class="headerlink" href="#module-partition_validation.feature_checker_factory" title="Link to this heading"></a></h2>
+<dl class="py class">
+<dt class="sig sig-object py" id="partition_validation.feature_checker_factory.FeatureCheckerFactory">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">partition_validation.feature_checker_factory.</span></span><span class="sig-name descname"><span class="pre">FeatureCheckerFactory</span></span><a class="reference internal" href="../_modules/partition_validation/feature_checker_factory.html#FeatureCheckerFactory"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#partition_validation.feature_checker_factory.FeatureCheckerFactory" title="Link to this definition"></a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
+<p>Factory for creating feature-type-specific checkers.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="partition_validation.feature_checker_factory.FeatureCheckerFactory.create">
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">create</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">feature_layer</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">area_fc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id_field</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">feature_type</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'point'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'line'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'polygon'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#partition_validation.feature_checker_base.FeatureChecker" title="partition_validation.feature_checker_base.FeatureChecker"><span class="pre">FeatureChecker</span></a></span></span><a class="reference internal" href="../_modules/partition_validation/feature_checker_factory.html#FeatureCheckerFactory.create"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#partition_validation.feature_checker_factory.FeatureCheckerFactory.create" title="Link to this definition"></a></dt>
+<dd><p>Create a feature checker based on feature type.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>feature_layer</strong> – The feature layer to analyze</p></li>
+<li><p><strong>area_fc</strong> – Feature class with buffer geometry</p></li>
+<li><p><strong>id_field</strong> – The field used to identify features in the feature layer</p></li>
+<li><p><strong>feature_type</strong> – Type of feature (“point”, “line”, “polygon”).
+If None, will be determined from the feature layer.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Appropriate FeatureChecker subclass instance</p>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ValueError</strong> – If feature type is unknown or not supported</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+<section id="module-partition_validation.line_feature_checker">
+<span id="partition-validation-line-feature-checker-module"></span><h2>partition_validation.line_feature_checker module<a class="headerlink" href="#module-partition_validation.line_feature_checker" title="Link to this heading"></a></h2>
+<dl class="py class">
+<dt class="sig sig-object py" id="partition_validation.line_feature_checker.LineFeatureChecker">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">partition_validation.line_feature_checker.</span></span><span class="sig-name descname"><span class="pre">LineFeatureChecker</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">feature_layer</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">area_fc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id_field</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">temp_layer_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'temp_layer'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/partition_validation/line_feature_checker.html#LineFeatureChecker"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#partition_validation.line_feature_checker.LineFeatureChecker" title="Link to this definition"></a></dt>
+<dd><p>Bases: <a class="reference internal" href="#partition_validation.feature_checker_base.FeatureChecker" title="partition_validation.feature_checker_base.FeatureChecker"><code class="xref py py-class docutils literal notranslate"><span class="pre">FeatureChecker</span></code></a></p>
+<p>Analyzer for line features in partition validation.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="partition_validation.line_feature_checker.LineFeatureChecker.analyze">
+<span class="sig-name descname"><span class="pre">analyze</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/partition_validation/line_feature_checker.html#LineFeatureChecker.analyze"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#partition_validation.line_feature_checker.LineFeatureChecker.analyze" title="Link to this definition"></a></dt>
+<dd><p>Analyze line features against area geometry.</p>
+<p><strong>For line features, we detect:</strong>
+- Dangles (line endpoints within the area)</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Dictionary with statistics for the analyzed feature class</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+<section id="partition-validation-partition-analyzer-module">
+<h2>partition_validation.partition_analyzer module<a class="headerlink" href="#partition-validation-partition-analyzer-module" title="Link to this heading"></a></h2>
+</section>
+<section id="module-partition_validation.point_feature_checker">
+<span id="partition-validation-point-feature-checker-module"></span><h2>partition_validation.point_feature_checker module<a class="headerlink" href="#module-partition_validation.point_feature_checker" title="Link to this heading"></a></h2>
+<dl class="py class">
+<dt class="sig sig-object py" id="partition_validation.point_feature_checker.PointFeatureChecker">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">partition_validation.point_feature_checker.</span></span><span class="sig-name descname"><span class="pre">PointFeatureChecker</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">feature_layer</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">area_fc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id_field</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">temp_layer_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'temp_layer'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/partition_validation/point_feature_checker.html#PointFeatureChecker"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#partition_validation.point_feature_checker.PointFeatureChecker" title="Link to this definition"></a></dt>
+<dd><p>Bases: <a class="reference internal" href="#partition_validation.feature_checker_base.FeatureChecker" title="partition_validation.feature_checker_base.FeatureChecker"><code class="xref py py-class docutils literal notranslate"><span class="pre">FeatureChecker</span></code></a></p>
+<p>Analyzer for point features in partition validation.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="partition_validation.point_feature_checker.PointFeatureChecker.analyze">
+<span class="sig-name descname"><span class="pre">analyze</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/partition_validation/point_feature_checker.html#PointFeatureChecker.analyze"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#partition_validation.point_feature_checker.PointFeatureChecker.analyze" title="Link to this definition"></a></dt>
+<dd><p>Analyze point features against partition features.</p>
+<p><strong>For point features, we detect:</strong>
+- Point count</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Dictionary with statistics for the relevant feature class</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+<section id="module-partition_validation.polygon_feature_checker">
+<span id="partition-validation-polygon-feature-checker-module"></span><h2>partition_validation.polygon_feature_checker module<a class="headerlink" href="#module-partition_validation.polygon_feature_checker" title="Link to this heading"></a></h2>
+<dl class="py class">
+<dt class="sig sig-object py" id="partition_validation.polygon_feature_checker.PolygonFeatureChecker">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">partition_validation.polygon_feature_checker.</span></span><span class="sig-name descname"><span class="pre">PolygonFeatureChecker</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">feature_layer</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">area_fc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id_field</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">temp_layer_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'temp_layer'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/partition_validation/polygon_feature_checker.html#PolygonFeatureChecker"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#partition_validation.polygon_feature_checker.PolygonFeatureChecker" title="Link to this definition"></a></dt>
+<dd><p>Bases: <a class="reference internal" href="#partition_validation.feature_checker_base.FeatureChecker" title="partition_validation.feature_checker_base.FeatureChecker"><code class="xref py py-class docutils literal notranslate"><span class="pre">FeatureChecker</span></code></a></p>
+<p>Analyzer for polygon features in partition validation.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="partition_validation.polygon_feature_checker.PolygonFeatureChecker.analyze">
+<span class="sig-name descname"><span class="pre">analyze</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/partition_validation/polygon_feature_checker.html#PolygonFeatureChecker.analyze"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#partition_validation.polygon_feature_checker.PolygonFeatureChecker.analyze" title="Link to this definition"></a></dt>
+<dd><p>Analyze polygon features against area geometry.</p>
+<p><strong>For polygon features, we detect:</strong>
+- Count overlapping polygons
+- Calculate overlap area</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Dictionary with statistics for the analyzed feature class</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+<section id="module-partition_validation.unique_identificator">
+<span id="partition-validation-unique-identificator-module"></span><h2>partition_validation.unique_identificator module<a class="headerlink" href="#module-partition_validation.unique_identificator" title="Link to this heading"></a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="partition_validation.unique_identificator.add_persistent_id">
+<span class="sig-prename descclassname"><span class="pre">partition_validation.unique_identificator.</span></span><span class="sig-name descname"><span class="pre">add_persistent_id</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">input_fc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">field_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'GLOBAL_ID'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../_modules/partition_validation/unique_identificator.html#add_persistent_id"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#partition_validation.unique_identificator.add_persistent_id" title="Link to this definition"></a></dt>
+<dd><p>Add a persistent UUID field to a feature class if it does not exist.</p>
+<p>Adds a persistent UUID field if not already present, then populates
+all features with unique UUIDs (only filling empty values).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>input_fc</strong> – Input feature class to add the persistent ID field to</p></li>
+<li><p><strong>field_name</strong> – Name of the field to store the UUIDs (default: “GLOBAL_ID”)</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+<section id="module-partition_validation">
+<span id="module-contents"></span><h2>Module contents<a class="headerlink" href="#module-partition_validation" title="Link to this heading"></a></h2>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="main_on_prem.html" class="btn btn-neutral float-left" title="main_on_prem module" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="paths.html" class="btn btn-neutral float-right" title="paths module" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2024, Kartverket.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

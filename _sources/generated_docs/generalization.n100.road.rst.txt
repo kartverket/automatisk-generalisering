@@ -4,6 +4,30 @@ generalization.n100.road package
 Submodules
 ----------
 
+generalization.n100.road.A\_road\_generalization module
+-------------------------------------------------------
+
+.. automodule:: generalization.n100.road.A_road_generalization
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+generalization.n100.road.adding\_fields module
+----------------------------------------------
+
+.. automodule:: generalization.n100.road.adding_fields
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+generalization.n100.road.admin\_boarder module
+----------------------------------------------
+
+.. automodule:: generalization.n100.road.admin_boarder
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 generalization.n100.road.clean\_elveg\_and\_sti module
 ------------------------------------------------------
 
@@ -12,34 +36,18 @@ generalization.n100.road.clean\_elveg\_and\_sti module
    :show-inheritance:
    :undoc-members:
 
+generalization.n100.road.collapse\_road\_detail module
+------------------------------------------------------
+
+.. automodule:: generalization.n100.road.collapse_road_detail
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 generalization.n100.road.dam module
 -----------------------------------
 
 .. automodule:: generalization.n100.road.dam
-   :members:
-   :show-inheritance:
-   :undoc-members:
-
-generalization.n100.road.data\_preparation module
--------------------------------------------------
-
-.. automodule:: generalization.n100.road.data_preparation
-   :members:
-   :show-inheritance:
-   :undoc-members:
-
-generalization.n100.road.data\_preparation\_2 module
-----------------------------------------------------
-
-.. automodule:: generalization.n100.road.data_preparation_2
-   :members:
-   :show-inheritance:
-   :undoc-members:
-
-generalization.n100.road.first\_generalization module
------------------------------------------------------
-
-.. automodule:: generalization.n100.road.first_generalization
    :members:
    :show-inheritance:
    :undoc-members:
@@ -56,6 +64,14 @@ generalization.n100.road.merge\_divided\_roads module
 -----------------------------------------------------
 
 .. automodule:: generalization.n100.road.merge_divided_roads
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+generalization.n100.road.minor\_road\_transformers module
+---------------------------------------------------------
+
+.. automodule:: generalization.n100.road.minor_road_transformers
    :members:
    :show-inheritance:
    :undoc-members:
@@ -84,6 +100,14 @@ generalization.n100.road.ramps\_dangles module
    :show-inheritance:
    :undoc-members:
 
+generalization.n100.road.ramps\_partition\_call module
+------------------------------------------------------
+
+.. automodule:: generalization.n100.road.ramps_partition_call
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 generalization.n100.road.resolve\_road\_conflict\_preparation module
 --------------------------------------------------------------------
 
@@ -92,10 +116,10 @@ generalization.n100.road.resolve\_road\_conflict\_preparation module
    :show-inheritance:
    :undoc-members:
 
-generalization.n100.road.road\_main module
-------------------------------------------
+generalization.n100.road.resolve\_road\_conflicts module
+--------------------------------------------------------
 
-.. automodule:: generalization.n100.road.road_main
+.. automodule:: generalization.n100.road.resolve_road_conflicts
    :members:
    :show-inheritance:
    :undoc-members:
@@ -108,10 +132,34 @@ generalization.n100.road.roundabouts module
    :show-inheritance:
    :undoc-members:
 
-generalization.n100.road.testing\_file module
----------------------------------------------
+generalization.n100.road.select\_and\_validate module
+-----------------------------------------------------
 
-.. automodule:: generalization.n100.road.testing_file
+.. automodule:: generalization.n100.road.select_and_validate
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+generalization.n100.road.simplify\_road module
+----------------------------------------------
+
+.. automodule:: generalization.n100.road.simplify_road
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+generalization.n100.road.thin\_roads module
+-------------------------------------------
+
+.. automodule:: generalization.n100.road.thin_roads
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+generalization.n100.road.trim\_road\_details module
+---------------------------------------------------
+
+.. automodule:: generalization.n100.road.trim_road_details
    :members:
    :show-inheritance:
    :undoc-members:

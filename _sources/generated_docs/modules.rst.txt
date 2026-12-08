@@ -15,7 +15,7 @@ automatisk-generalisering
    generalization
    generate_pyvis_docu
    main_on_prem
-   mdGenerator
+   partition_validation
    paths
    temp_skip_folder
    tests
