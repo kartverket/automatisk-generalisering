@@ -1215,14 +1215,11 @@ def give_points_ramp_id(files: dict):
         files["potential_points"],
         [
             "OID@",
-            "motorvegtype_score",
-            "vegkategori_score",
-            "typeveg_score",
             field_name,
         ],
     ) as u_cur:
         for row in u_cur:
-            row[4] = f"{row[0]}{row[1]}{row[2]}{row[3]}"
+            row[1] = f"{row[0]}"
             u_cur.updateRow(row)
 
 
@@ -3290,42 +3287,103 @@ def main_part_2(input_roads_fc: str, input_points_fc: str, output_points_fc: str
     if arcpy.Exists(output_points_fc):
         arcpy.management.Delete(output_points_fc)
 
+    target_ramp_id = "118"
+
+    def print_target_ramp_id(stage: str, feature_class: str) -> None:
+        if not arcpy.Exists(feature_class):
+            print(
+                f"[main_part_2] ramp_id={target_ramp_id} {stage}: "
+                "feature class does not exist"
+            )
+            return
+
+        field_names = [field.name for field in arcpy.ListFields(feature_class)]
+        if "ramp_id" not in field_names:
+            print(
+                f"[main_part_2] ramp_id={target_ramp_id} {stage}: "
+                "ramp_id field does not exist"
+            )
+            return
+
+        fields = ["OID@", "ramp_id"]
+        if "is_subset" in field_names:
+            fields.append("is_subset")
+
+        matching_rows = []
+        with arcpy.da.SearchCursor(feature_class, fields) as cursor:
+            for row in cursor:
+                if target_ramp_id not in _parse_ramp_ids(row[1]):
+                    continue
+                matching_rows.append(
+                    {
+                        "oid": row[0],
+                        "ramp_id": row[1],
+                        **({"is_subset": row[2]} if len(fields) == 3 else {}),
+                    }
+                )
+
+        print(
+            f"[main_part_2] ramp_id={target_ramp_id} {stage}: "
+            f"{len(matching_rows)} row(s) {matching_rows}"
+        )
+
+    print_target_ramp_id("input roads", input_roads_fc)
+    print_target_ramp_id("input points", input_points_fc)
+
     config = core_config.WorkFileConfig(root_file=input_points_fc)
     wfm = WorkFileManager(config=config)
     files = create_wfm_gdbs_2(wfm=wfm)
     if arcpy.Exists(input_points_fc):
         if arcpy.management.GetCount(input_points_fc)[0] == 0:
+            print("[main_part_2] input points are empty; returning without output")
             return
     else:
+        print("[main_part_2] input points do not exist; returning without output")
         return
     arcpy.management.CopyFeatures(input_roads_fc, files["copy_of_roads"])
     if not arcpy.Exists(input_points_fc):
         wfm.delete_created_files()
+        print("[main_part_2] input points disappeared; returning without output")
         return
     arcpy.management.CopyFeatures(input_points_fc, files["copy_of_points"])
+    print_target_ramp_id("copied roads", files["copy_of_roads"])
+    print_target_ramp_id("copied points", files["copy_of_points"])
 
     explode_roads(files=files)
+    print_target_ramp_id("exploded roads", files["exploded_roads"])
     dissolve_exploded_roads(
         exploded_roads=files["exploded_roads"],
         output_fc=files["exploded_roads_dissolved"],
     )
+    print_target_ramp_id("dissolved roads", files["exploded_roads_dissolved"])
     keep_relevant_roads(files=files)
+    print_target_ramp_id("relevant dissolved roads", files["exploded_roads_dissolved"])
     find_surviving_potential_points(files=files, input_points=input_points_fc)
+    print_target_ramp_id("surviving potential points", files["potential_points_part2"])
     remove_subsets(files=files)
+    print_target_ramp_id("after removing subsets", files["potential_points_part2"])
     remove_points_with_short_connections(files=files, short_path_length=250)
+    print_target_ramp_id(
+        "after removing short connections", files["potential_points_part2"]
+    )
 
     arcpy.DeleteIdentical_management(
         in_dataset=files["potential_points_part2"],
         fields="Shape",
         xy_tolerance="5 Meters",
     )
+    print_target_ramp_id(
+        "after removing identical points", files["potential_points_part2"]
+    )
     if not arcpy.Exists(files["potential_points_part2"]):
         wfm.delete_created_files()
+        print("[main_part_2] potential points output does not exist; returning")
         return
     arcpy.management.CopyFeatures(
         in_features=files["potential_points_part2"],
         out_feature_class=output_points_fc,
     )
+    print_target_ramp_id("output points", output_points_fc)
     wfm.delete_created_files()
 
 
@@ -3626,21 +3684,26 @@ def find_surviving_potential_points(files: dict, input_points: str):
     attr_fields.remove("ramp_id")
     fields = ["ramp_id"] + attr_fields + ["SHAPE@"]
 
-    with (
-        arcpy.da.SearchCursor(input_points, fields) as s_cur,
-        arcpy.da.InsertCursor(out_fc, fields) as ins,
-    ):
+    best_rows: dict[str, tuple[float, list[Any]]] = {}
+    with arcpy.da.SearchCursor(input_points, fields) as s_cur:
         for srow in s_cur:
-            oid = srow[0]
-            rid_key = str(oid)
+            rid_key = str(srow[0])
             pts = rid_points.get(rid_key)
             if not pts:
                 continue
-            # if multiple pts choose the closest to the original point
+
             new_shape = min(pts, key=lambda p: p.distanceTo(srow[-1]))
+            distance = new_shape.distanceTo(srow[-1])
+            best_row = best_rows.get(rid_key)
+            if best_row is not None and distance >= best_row[0]:
+                continue
 
             new_row = list(srow)
             new_row[-1] = new_shape  # replace shape
+            best_rows[rid_key] = (distance, new_row)
+
+    with arcpy.da.InsertCursor(out_fc, fields) as ins:
+        for _, new_row in best_rows.values():
             ins.insertRow(new_row)
 
     # remove_endpoints_part_2_test(files=files, lines_fc=in_fc, points_fc=out_fc)
@@ -3980,7 +4043,7 @@ def correct_ramp_id_after_merge_divided_roads(
 
 if __name__ == "__main__":
     environment_setup.main()
-
+    """
     main(
         ramp_config=RoadRampsConfig(
             input_roads=Road_N100.data_preparation___road_single_part_2___n100_road.value,
@@ -3994,7 +4057,7 @@ if __name__ == "__main__":
     )
     """
     main_part_2(
-        input_roads_fc=Road_N100.data_preparation___road_final_output___n100_road.value,
-        input_points_fc=Road_N100.ramps__potential_points__n100_road.value,
+        input_roads_fc=r"C:\temp\temp_download\output_3.gdb\data_preparation___road_final_output___n100_road",  # Road_N100.data_preparation___road_final_output___n100_road.value,
+        input_points_fc=r"C:\temp\temp_download\output_3.gdb\ramps___potential_points___n100_road",  # Road_N100.ramps__potential_points__n100_road.value,
         output_points_fc=Road_N100.ramps__final_points__n100_road.value,
-    )"""
+    )
