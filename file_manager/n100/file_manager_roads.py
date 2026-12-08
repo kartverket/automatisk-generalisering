@@ -1045,6 +1045,12 @@ class Road_N100(Enum):
         )
     )
 
+    partitioning__partition_areas_inner__n100_road = (
+        file_manager.generate_file_name_gdb(
+            script_source_name=partitioning, description="partition_areas_inner"
+        )
+    )
+
     partitioning__partition_lines__n100_road = file_manager.generate_file_name_gdb(
         script_source_name=partitioning, description="partition_lines"
     )

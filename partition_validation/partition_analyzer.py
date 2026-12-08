@@ -30,6 +30,7 @@ def analyze_partition_edges(
     output_fc: str,
     partition_areas: str,
     partition_areas_dissolved: str,
+    partition_areas_inner: str,
     partition_lines: str,
     partition_buffer: str,
     buffer_distance: int = 500,
@@ -48,6 +49,7 @@ def analyze_partition_edges(
         output_fc: Path to output feature class containing processed data
         partition_areas: Output path for partition areas feature class
         partition_areas_dissolved: Output path for dissolved partition areas feature class
+        partition_areas_inner: Output path for inner partition areas feature class
         partition_lines: Output path for partition lines feature class
         partition_buffer: Output path for partition buffer feature class
         buffer_distance: Distance for buffering partition lines (default: 500)
@@ -61,12 +63,18 @@ def analyze_partition_edges(
     preprocess_partition_lines(
         partition_areas,
         partition_areas_dissolved,
+        partition_areas_inner,
         partition_lines,
         partition_buffer,
         buffer_distance,
     )
     results = analyze_partition_differences(
-        partition_areas_dissolved, partition_buffer, input_fc, output_fc, id_field
+        partition_areas_dissolved,
+        partition_areas_inner,
+        partition_buffer,
+        input_fc,
+        output_fc,
+        id_field,
     )
     results.update(
         {
@@ -109,6 +117,7 @@ def fetch_partition_areas(
 def preprocess_partition_lines(
     partition_areas: str,
     partition_areas_dissolved: str,
+    partition_areas_inner: str,
     output_line: str,
     output_buffer: str,
     buffer_distance: int,
@@ -122,6 +131,7 @@ def preprocess_partition_lines(
     Args:
         partition_areas: Input partition areas feature class
         partition_areas_dissolved: Output path for dissolved partition areas
+        partition_areas_inner: Output path for inner partition areas feature class
         output_line: Output path for partition lines feature class
         output_buffer: Output path for partition buffer feature class
         buffer_distance: Distance for buffering partition lines
@@ -145,9 +155,16 @@ def preprocess_partition_lines(
         dissolve_option="ALL",
     )
 
+    arcpy.analysis.Erase(
+        in_features=partition_areas_dissolved,
+        erase_features=output_buffer,
+        out_feature_class=partition_areas_inner,
+    )
+
 
 def analyze_partition_differences(
     partition_areas: str,
+    partition_inner: str,
     partition_buffer: str,
     input_fc: str,
     output_fc: str,
@@ -162,6 +179,7 @@ def analyze_partition_differences(
 
     Args:
         partition_areas: Partition areas feature class
+        partition_inner: Inner partition areas feature class
         partition_buffer: Partition buffer feature class
         input_fc: Input feature class to analyze
         output_fc: Output feature class to analyze
@@ -179,7 +197,11 @@ def analyze_partition_differences(
 
         layer_stats = {}
 
-        for name, area in [("total", partition_areas), ("buffer", partition_buffer)]:
+        for name, area in [
+            ("total", partition_areas),
+            ("inner", partition_inner),
+            ("buffer", partition_buffer),
+        ]:
             _delete_layer(tmp_lyr)
 
             arcpy.management.MakeFeatureLayer(in_features=fc, out_layer=tmp_lyr)
