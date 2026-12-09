@@ -30,7 +30,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from ag.adapters.fakes.recording import PORT_PROTOCOLS, PortCall, recording_toolbox
+from ag.adapters.fakes.recording import (
+    PORT_PROTOCOLS,
+    PortCall,
+    declares,
+    recording_toolbox,
+)
 from ag.core.graph import derive_stage_dependencies, internal_handles, topological_order
 from ag.core.pipeline import Pipeline, Stage, StageRegistry, flatten
 from ag.core.policy import classification_of
@@ -69,15 +74,9 @@ class OperationRun:
             dict.fromkeys(
                 f"{c.port}.{c.method}"
                 for c in self.calls
-                if not _declared(c.port, c.method)
+                if not declares(c.port, c.method)
             )
         )
-
-
-def _declared(port: str, method: str) -> bool:
-    from ag.adapters.fakes.recording import declares
-
-    return declares(port, method)
 
 
 def short(name: str) -> str:

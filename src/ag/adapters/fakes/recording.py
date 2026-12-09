@@ -1,9 +1,9 @@
 """The recording spy: a toolbox that records every port call and computes nothing.
 
 What: `recording_toolbox` builds a `Toolbox` whose four ports share one `Recorder`;
-`PortCall` is one recorded call; `Recorder` holds the calls in order, the handles any
-call has mentioned, and `undeclared`, the calls whose method no port Protocol declares.
-`PORT_PROTOCOLS` maps each `Toolbox` field to its Protocol, read from the dataclass.
+`PortCall` is one recorded call; `Recorder` holds the calls in order and the handles any
+call has mentioned. `PORT_PROTOCOLS` maps each `Toolbox` field to its Protocol, read
+from the dataclass, and `declares` says whether a port's Protocol has a method.
 
 How: each port answers any method name through `__getattr__`, records the call and
 returns the empty result `_EMPTY_RESULTS` holds for methods that return something, so an
@@ -109,10 +109,6 @@ class Recorder:
 
     def since(self, mark: int) -> tuple[PortCall, ...]:
         return tuple(self.calls[mark:])
-
-    def undeclared(self) -> tuple[PortCall, ...]:
-        """The calls whose method no port Protocol declares, in call order."""
-        return tuple(c for c in self.calls if not declares(c.port, c.method))
 
 
 _EMPTY_RESULTS: Mapping[str, object] = {

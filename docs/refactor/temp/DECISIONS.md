@@ -1443,13 +1443,11 @@ pattern: `MUNICIPALITY_CODES` is a non-spatial `ExternalSource` wired as a CONTE
 `byggtyp_nbr`. Replicated whole to every pod, joined on a value the data determines, immune to
 re-minting.
 
-**A17.7** That exemplar is currently written as
-`Attr("byggtyp_nbr in (select code from codes)")` — one of A17.4's uncompilable subqueries. Under
-structured `Attr` it becomes `Attr.in_(BUILDING_TYPE, codes)` with the small lookup read via
-`read_rows` first. The one place demonstrating the good pattern needs the same fix as the two
-demonstrating the bad one.
+**A17.7** retired 2026-12-09: `data_selection` in
+`tests/fixtures/example_pipelines/operations/building/__init__.py` reads the codes with
+`read_rows` and selects with `Attr.in_(BUILDING_TYPE, wanted)`; the subquery is gone.
 
-`destination:` for all of A17 — the fixes themselves, in `template_code/`. These entries retire
+`destination:` for all of A17 — the fixes themselves, in `tests/fixtures/example_pipelines/`. These entries retire
 when the code is corrected; they are not documentation.
 
 ## A18. Multipart

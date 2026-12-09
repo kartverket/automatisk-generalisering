@@ -1,6 +1,7 @@
 """Cases for the runtime: the stage reference resolver, the settings parsers, the stage
-entry's sweep, input check and suppliers, the scratch root's lifetime, the composition's
-import contract, the filesystem archive client and the local runner's flag.
+entry's sweep, input check, suppliers and the order of its preparation, the scratch root's
+lifetime, the composition's import contract, the filesystem archive client and the local
+runner's flag.
 """
 
 from __future__ import annotations
@@ -244,6 +245,21 @@ CASES: tuple[Case, ...] = (
             ),
         ),
         tests_in(T_LOCAL, "test_keep_scratch_keeps_the_root"),
+    ),
+    Case(
+        "R22",
+        "the workspaces created before the handle names are checked",
+        STAGE_ENTRY,
+        (
+            (
+                "    materialize(stage, manager)\n    manager.create_workspaces()\n",
+                "    manager.create_workspaces()\n    materialize(stage, manager)\n",
+            ),
+        ),
+        tests_in(
+            T_STAGE_ENTRY,
+            "test_prepare_refuses_colliding_names_before_creating_a_workspace",
+        ),
     ),
     Case(
         "R21",

@@ -137,8 +137,8 @@ def run_operations(stage: Stage, manager: ScratchFileManager, toolbox: Toolbox) 
 
 def prepare(stage: Stage, manager: ScratchFileManager) -> None:
     """Materialises every declared handle, which refuses two names the engine would treat
-    as one before anything is created, then creates the workspaces. Nothing goes through a
-    port, so a caller that places the stage inputs itself does so after this and before
+    as one before anything is created, then creates the workspaces through the port.
+    Nothing places a stage input, so a caller that does places it after this and before
     `run_prepared`."""
     materialize(stage, manager)
     manager.create_workspaces()

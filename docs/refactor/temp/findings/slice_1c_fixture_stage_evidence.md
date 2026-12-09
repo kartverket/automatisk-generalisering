@@ -111,7 +111,10 @@ image run.
   line) and slice 4 (done-when: the marks and the placeholders retire per method);
   `TASKS.md` T2.1 (status, the subquery bullet, files touched), T0.3, T2.10 and T5.3
   (files touched), T2.15 (the seam), new T7.10 (the filesystem half of §2.6) and new T5.6
-  (the destinations item) with their order-table rows, T7.8's closing paragraph; `02-runtime.md` §2.6 (which half is enforced, which is T7.10) and §4.2
+  (the destinations item) with their order-table rows, T7.8's closing paragraph;
+  `DECISIONS.md` A17.7 struck as retired with where the fix is, and the A17 group
+  destination line now naming `tests/fixtures/example_pipelines/` (both approved by the
+  architect, 2026-12-09); `02-runtime.md` §2.6 (which half is enforced, which is T7.10) and §4.2
   (the two halves); `03-architecture.md` §7 tree line (`recording.py (the recording spy)`);
   `docs/terminology.md` row `recording spy`; `docs/contributing/testing.md` layout lines
   for `support/` and `fixtures/`; the template `README.md` rows for the lifted files and the
@@ -155,7 +158,8 @@ image run.
     left them to the destinations item. The item had no task row; it has one now (T5.6), and
     what it still owns is the mechanism by which a location carries a storage classification,
     `check_publications`, and the sentences that wait for both. Architect's decision,
-    2026-12-09.
+    2026-12-09: "we will not implement gs (not ever, but not next year) it would be
+    confusing for other devs having it in the example."
 12. **The template copies remain**: `recording_toolbox.py`, `tools/run_example.py` and
     `tests/unit/test_road_operations.py` under `template_code/` were not deleted, since
     nothing asked for it; the README rows now point at the lifted files.
@@ -195,7 +199,7 @@ Full check: `uv run --locked --extra dev pre-commit run --all-files`, 2026-12-09
 - `import contracts (.importlinter)`: Passed (`Contracts: 24 kept, 0 broken.`).
 - `source scans`: Passed.
 - `pytest -m "not arcpy"`: Passed (`847 passed, 60 deselected`).
-- `break-it-once case tables`: Passed (`255 cases in 12 set(s); needles match, targets
+- `break-it-once case tables`: Passed (`258 cases in 12 set(s); needles match, targets
   collect`).
 - `design record consistency`: Passed (`all checks passed`).
 - `terminology anchors and headwords`: Passed (`all terminology checks passed`).
@@ -234,6 +238,16 @@ correction exists; the second run is the one above.
 `run_prepared`, failed its target with a `PortContractError` from the fake's `read_rows`
 on the unseeded input, as before the split.
 
+Three cases added on review, run the same day: runtime `22 cases, 0 unexpected`,
+example_pipelines `9 cases, 0 unexpected`. R22 swaps the two lines of `prepare`, so the
+workspaces are created before the handle names are checked; the colliding-names test
+failed with `assert not store.is_workspace(...)`, the stage geodatabase existing. E8 makes
+`declares` answer True for every method; `test_run_example` failed on
+`assert declares("geometry", "no_such_method") is False` and the ignore guard's
+`test_no_mark_sits_elsewhere` reported all 66 marks as stray. E9 makes the scan report the
+receiver's line instead of the method's; the `split-call` parameter, a chain broken across
+lines, failed with `{2} == {3}`.
+
 ## The image run, prepared
 
 The command in `docs/contributing/testing.md`, unchanged, runs `tests/conformance` and
@@ -250,9 +264,22 @@ accepts both outputs. On a failure the assertion prints the sorted types read ba
 
 ## Observations, not decided here
 
-- A17.4 and A17.7 say they retire with the fix. The predicate half of the fix landed; the
-  `calculate_field` expression A17.4 also names did not. Whether to strike A17.7 now and
-  A17.4 with T2.1's close is the architect's call.
+- A17.4 retires when T2.1 closes (the architect's decision, 2026-12-09); A17.7 is struck.
+  The text for A17.4, in the form the file uses, for that day:
+  "**A17.4** retired <date>: `thin_road_network`'s `exempt` is `read_rows` over the merge
+  report then `Attr.in_` (2026-12-09), and `finalize_road_attributes`' `calculate_field`
+  expression became <what T2.1 chose>."
+- The cost of the break-it-once rule, measured on this branch 2026-12-09 with `date`
+  around each command: full pre-commit 9.6 s; pyright 4.5 s; `pytest -m "not arcpy"`
+  3.3 s; `break_once --check` over 12 sets and 255 cases 0.4 s; `lint-imports` 0.1 s;
+  the mutation runs, by hand and never in CI, runtime 9.6 s for 21 cases and
+  example_pipelines 2.7 s for 7, about 0.4 s a case. CI runs `--check` only
+  (`.pre-commit-config.yaml`, the `break-once-check` hook; `.github/workflows/checks.yml`
+  runs pre-commit), so CI time does not grow with the number of cases; what grows is
+  keeping the needles in step with the code, which the architect judges the larger cost,
+  and both acceptable today. The rule stands as written; the question is kept open, to
+  reopen when the full pre-commit run passes about 60 s or a set's needles need repair
+  more than occasionally.
 - The filesystem half of `02-runtime.md` §2.6 is T7.10, open; the import guard enforces
   the `arcpy` half only, and the record says so.
 - `tests/static/test_attr_raw_count.py` scans `src/ag` only; an `Attr.raw` in a fixture

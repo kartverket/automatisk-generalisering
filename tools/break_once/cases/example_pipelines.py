@@ -1,6 +1,7 @@
 """Cases for the worked examples under `tests/fixtures/example_pipelines`: the output
 sweep over the building selection stage, the import guard, the marks on calls to
-undeclared port methods, and the surface-completeness run.
+undeclared port methods and the scan behind them, the surface-completeness run, and the
+spy's answer to what a port declares.
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from ..engine import Case, tests_in
 BUILDING_OPS = "tests/fixtures/example_pipelines/operations/building/__init__.py"
 ROAD_OPS = "tests/fixtures/example_pipelines/operations/road/__init__.py"
 SOURCES = "tests/fixtures/example_pipelines/sources.py"
+RECORDING = "src/ag/adapters/fakes/recording.py"
 T_STAGE = "tests/conformance/test_stage_entry.py"
 T_IMPORT = "tests/static/test_fixtures_import_without_engine.py"
 T_MARKS = "tests/static/test_fixture_ignores.py"
@@ -109,6 +111,37 @@ CASES: tuple[Case, ...] = (
         tests_in(
             T_RUN,
             "test_every_fixture_operation_runs_and_reports_its_undeclared_methods",
+        ),
+    ),
+    Case(
+        "E8",
+        "the spy declares every method",
+        RECORDING,
+        (
+            (
+                '    return inspect.isfunction(found) and not method.startswith("_")\n',
+                "    return True\n",
+            ),
+        ),
+        tests_in(
+            T_RUN,
+            "test_every_fixture_operation_runs_and_reports_its_undeclared_methods",
+        )
+        + tests_in(T_MARKS, "test_no_mark_sits_elsewhere"),
+    ),
+    Case(
+        "E9",
+        "the scan reports the receiver's line, not the method's",
+        T_MARKS,
+        (
+            (
+                "            line = func.end_lineno if func.end_lineno is not None else func.lineno\n",
+                "            line = func.lineno\n",
+            ),
+        ),
+        tests_in(
+            T_MARKS,
+            "test_the_scan_finds_undeclared_calls_by_port_not_receiver[split-call]",
         ),
     ),
 )
