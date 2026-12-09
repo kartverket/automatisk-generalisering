@@ -32,9 +32,9 @@ class Category:
         reinsert: bool,
         order: int,
         map_scale: str,
-        last_processed: str = None,
-        operations_completed: int = None,
-        reinserts_completed: int = None,
+        last_processed: str | None = None,
+        operations_completed: int | None = None,
+        reinserts_completed: int | None = None,
     ):
         """
         What:
@@ -55,7 +55,7 @@ class Category:
         self.__reinsert: bool = reinsert if reinsert is not None else True
         self.__order: int = order
         self.__map_scale: str = map_scale
-        self.__last_processed: str = last_processed if last_processed else None
+        self.__last_processed: str | None = last_processed if last_processed else None
         self.__operations_completed: int = operations_completed or 0
         self.__reinserts_completed: int = reinserts_completed or 0
 
@@ -153,7 +153,7 @@ class Category:
     def get_reinserts_completed(self) -> int:
         return self.__reinserts_completed
 
-    def get_last_processed(self) -> str:
+    def get_last_processed(self) -> str | None:
         return self.__last_processed
 
     def get_operations_completed(self) -> int:

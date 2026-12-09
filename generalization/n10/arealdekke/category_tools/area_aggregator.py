@@ -63,7 +63,7 @@ def aggregate_category(
     output_fc: str,
     map_scale: str,
     allowed: list,
-    boundary: str = None,
+    boundary: str | None = None,
 ) -> None:
     """
     Changes surrounding features around the target features to the same land use value as target.
@@ -101,15 +101,15 @@ def aggregate_category(
         input_fc=input_fc,
         files=files,
         target=target,
-        boundary=boundary,
         sql=sql,
         max_area=min_area * 2,
+        boundary=boundary,
     )
     oid_to_dissolved = find_large_allowed_features(
         files=files, max_area=min_area * 2, oid_match=oid_to_dissolved
     )
     rewrite_attribute_info_small(files=files, target=target, oid_match=oid_to_dissolved)
-    create_split_points(files=files, split_area=boundary, min_area=min_area)
+    create_split_points(files=files, min_area=min_area, split_area=boundary)
     create_cutlines(files=files)
     enlarge_small_features(
         files=files, target=target, allowed=allowed, min_area=min_area
@@ -210,7 +210,12 @@ def data_selection(
 
 
 def group_inside_boundary(
-    input_fc: str, files: dict, target: str, boundary: str, sql: str, max_area: int
+    input_fc: str,
+    files: dict,
+    target: str,
+    sql: str,
+    max_area: int,
+    boundary: str | None = None,
 ) -> dict:
     """
     Collects data that is connected to target and near features and investigates whether
@@ -221,9 +226,9 @@ def group_inside_boundary(
         input_fc (str): Feature class with input data
         files (dict): Dictionary with all the working files
         target (str): Target land use to change to for the relevant features
-        boundary (str): Boundary feature class for aggregation
         sql (str): SQL query string for selecting allowed land use types
         max_area (int): Maximum area to be considered relevant
+        boundary (str, optional): Boundary feature class for aggregation. Defaults to None
 
     Returns:
         dict: A dictionary mapping target feature IDs to sets of connected feature IDs
@@ -394,7 +399,9 @@ def rewrite_attribute_info_small(files: dict, target: str, oid_match: dict) -> N
     print("📝 Attribute Update\t\t| Small feature attributes rewritten")
 
 
-def create_split_points(files: dict, split_area: str, min_area: int) -> None:
+def create_split_points(
+    files: dict, min_area: int, split_area: str | None = None
+) -> None:
     """
     Find nearby boundary features and create points at the endpoints of these lines.
     The points that are shared with only one line as well as intersecting the
@@ -402,8 +409,8 @@ def create_split_points(files: dict, split_area: str, min_area: int) -> None:
 
     Args:
         files (dict): Dictionary with all the working files
-        split_area (str): Name of the boundary feature class to consider for splitting
         min_area (int): Minimum area threshold for the features to be considered
+        split_area (str, optional): Name of the boundary feature class to consider for splitting. Defaults to None
     """
     # Fetching border features
     land_use_lyr = "land_use_lyr"
@@ -793,14 +800,3 @@ def fetch_orig_attributes(input_fc: str, output_fc: str, files: dict, sql: str) 
     )
 
     print("🎉 Final Output\t\t\t| Original attributes restored")
-
-
-if __name__ == "__main__":
-    aggregate_category(
-        input_fc=Arealdekke_N10.attribute_changer_output__n10_land_use.value,
-        output_fc=Arealdekke_N10.category_aggregator_output__n10_land_use.value,
-        map_scale="N10",
-        target="Høyblokkbebyggelse",
-        allowed=["Bebygd"],
-        boundary="Samferdsel",
-    )

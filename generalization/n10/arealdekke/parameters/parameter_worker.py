@@ -1,6 +1,7 @@
 # Libraries
 
 from pathlib import Path
+from typing import Literal, overload
 
 from custom_tools.general_tools.param_utils import initialize_params
 from generalization.n10.arealdekke.parameters.parameter_dataclasses import (
@@ -15,8 +16,8 @@ from generalization.n10.arealdekke.parameters.parameter_dataclasses import (
 # ========================
 
 
-PARAMS_PATH = Path.joinpath(
-    Path(__file__).parent.parent, "parameters", "parameters.yml"
+PARAMS_PATH = str(
+    Path.joinpath(Path(__file__).parent.parent, "parameters", "parameters.yml")
 )
 AREA_CLASS = "MinArea"
 WIDTH_CLASS = "MinWidth"
@@ -26,17 +27,28 @@ MAPPING = {
     "GangSykkelDissolver": GangSykkelDissolverParameters,
 }
 
-PARAMETERTYPE = EliminateSmallPolygonsParameters | GangSykkelDissolverParameters
-
 
 # ========================
 # Functionality
 # ========================
 
 
+@overload
 def get_min_width(
     map_scale: str,
-    target: str = None,
+    target: str,
+) -> int: ...
+
+
+@overload
+def get_min_width(
+    map_scale: str,
+) -> MinWidth: ...
+
+
+def get_min_width(
+    map_scale: str,
+    target: str | None = None,
 ) -> int | MinWidth:
     """
     Extracts the minimum width for the target land use from the parameters.yml file in the parameters folder.
@@ -57,6 +69,19 @@ def get_min_width(
     if target:
         return scale_parameters.features[target]
     return scale_parameters
+
+
+@overload
+def get_min_area(
+    map_scale: str,
+    target: str,
+) -> int: ...
+
+
+@overload
+def get_min_area(
+    map_scale: str,
+) -> MinArea: ...
 
 
 def get_min_area(
@@ -84,7 +109,23 @@ def get_min_area(
     return scale_parameters
 
 
-def initialize_parameters(map_scale: str, class_name: str) -> PARAMETERTYPE:
+@overload
+def initialize_parameters(
+    map_scale: str,
+    class_name: Literal["EliminateSmallPolygons"],
+) -> EliminateSmallPolygonsParameters: ...
+
+
+@overload
+def initialize_parameters(
+    map_scale: str,
+    class_name: Literal["GangSykkelDissolver"],
+) -> GangSykkelDissolverParameters: ...
+
+
+def initialize_parameters(
+    map_scale: str, class_name: str
+) -> EliminateSmallPolygonsParameters | GangSykkelDissolverParameters:
     """
     Initializes parameter objects from the parameters.yml file.
 

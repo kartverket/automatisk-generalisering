@@ -158,7 +158,7 @@ class Arealdekke:
             self.__preprocessed: bool = False
             self.__preprocesses_completed: int = 0
             self.__postprocesses_completed: int = 0
-            self.__map_scale: str = map_scale or None
+            self.__map_scale: str = map_scale
 
         cat_lvl_info: dict = self.program_history.restore_arealdekke_categories()
 
@@ -239,6 +239,7 @@ class Arealdekke:
                 key=keys.preprocessed.value, value=True
             )
 
+    @timing_decorator
     def add_categories(self, categories_config_file: Path) -> None:
         """
         What:
@@ -316,6 +317,10 @@ class Arealdekke:
             # Performe modification operations defined for this category in the YAML
             cat_operations = category.get_operations()
 
+            print(
+                f"Processing category: {cat_title}\n\t- Num ops: {len(cat_operations)}"
+            )
+
             if (
                 cat_operations
                 and int(arcpy.management.GetCount(self.files["category_fc"])[0]) != 0
@@ -391,6 +396,8 @@ class Arealdekke:
                 key=keys.accessibility.value,
                 value=category.get_accessibility(),
             )
+
+            print(f"Finished processing category: {cat_title}")
 
         if open_cats:
             arcpy.management.CopyFeatures(

@@ -6,8 +6,8 @@ from data_orchestrator.orchestrator import InputDataOrchestrator
 from data_orchestrator.data_names import DataNames as dn
 from env_setup import environment_setup
 
-MAP_SCALE = "N10"
-PIPELINE = "land_use"
+MAP_SCALE = dn.scale_n10
+PIPELINE = dn.object_arealdekke_flate
 
 
 @timing_decorator

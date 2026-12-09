@@ -156,7 +156,7 @@ def data_sorting(input_fc: str, files: dict, min_size: int) -> None:
 
 
 def match_holes_with_surrounding_features(
-    files: dict, input_fc: str, output_fc: str = None, strict: bool = True
+    files: dict, input_fc: str, output_fc: str | None = None, strict: bool = True
 ) -> None:
     """
     Adds correct land use categories to the holes based on the surrounding features.
@@ -203,10 +203,10 @@ def match_holes_with_surrounding_features(
     )
 
     poly_to_area = {
-        oid: [area, dgif, fish]
-        for oid, area, dgif, fish in arcpy.da.SearchCursor(
+        oid: [area, ar_niv, fish]
+        for oid, area, ar_niv, fish in arcpy.da.SearchCursor(
             land_use_lyr,
-            ["OID@", "arealdekke", "dgfcd_feature_alpha", "FID_Fishnet_500m"],
+            ["OID@", "arealdekke", "arealdekkeniva2", "FID_Fishnet_500m"],
         )
     }
 
@@ -222,7 +222,7 @@ def match_holes_with_surrounding_features(
                 line_to_poly[oid] = [poly_to_area[right], length]
 
     split_fields = {field.name for field in arcpy.ListFields(files[Names.split_result])}
-    attrs = ["arealdekke", "dgfcd_feature_alpha", "FID_Fishnet_500m"]
+    attrs = ["arealdekke", "arealdekkeniva2", "FID_Fishnet_500m"]
     for attr in attrs:
         if attr not in split_fields:
             arcpy.management.AddField(
@@ -262,12 +262,12 @@ def match_holes_with_surrounding_features(
 
     with arcpy.da.UpdateCursor(
         files[Names.split_result],
-        ["OID@", "arealdekke", "dgfcd_feature_alpha", "FID_Fishnet_500m"],
+        ["OID@", "arealdekke", "arealdekkeniva2", "FID_Fishnet_500m"],
     ) as cursor:
         for oid, _, _, _ in cursor:
             if oid in target_to_category:
-                area, dgf, fish = target_to_category[oid]
-                cursor.updateRow([oid, area, dgf, fish])
+                area, ar_niv, fish = target_to_category[oid]
+                cursor.updateRow([oid, area, ar_niv, fish])
 
     if strict and output_fc is not None:
         arcpy.management.Merge(

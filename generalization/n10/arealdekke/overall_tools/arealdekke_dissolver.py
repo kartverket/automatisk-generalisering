@@ -18,7 +18,7 @@ class ArealdekkeDissolver:
     General dissolver for arealdekke.
     Currently dissolves samferdsel, snaumark and not_snau seperately and merges them back together at the end.
     Rules:
-        -   Snaumark is dissolved based on dgfcd_feature_alpha
+        -   Snaumark is dissolved based on arealdekkeniva2
         -   not_snau is dissolved based on arealdekke,
         -   samferdsel is dissolved based on arealdekke and index(fishnet) to avoid large polygons
         -   gang og sykkelvei is to be preserved for a more complicated dissolve in another class.
@@ -118,7 +118,7 @@ class ArealdekkeDissolver:
         arcpy.management.SelectLayerByAttribute(
             in_layer_or_view=samferdsel,
             selection_type="NEW_SELECTION",
-            where_clause="arealbruk_underklasse = 'GangSykkelVeg'",
+            where_clause="arealbruklandunderklasse = 'GangSykkelVeg'",
         )
         arcpy.management.CopyFeatures(
             in_features=samferdsel,
@@ -158,13 +158,13 @@ class ArealdekkeDissolver:
         arcpy.management.Dissolve(
             in_features=self.files["arealdekke_snaumark"],
             out_feature_class=snau_dis_mem,
-            dissolve_field=["dgfcd_feature_alpha", self.index_col],
+            dissolve_field=["arealdekkeniva2", self.index_col],
             multi_part="SINGLE_PART",
         )
         arcpy.management.Dissolve(
             in_features=snau_dis_mem,
             out_feature_class=self.files["arealdekke_snaumark_dissolved"],
-            dissolve_field=["dgfcd_feature_alpha"],
+            dissolve_field=["arealdekkeniva2"],
             multi_part="SINGLE_PART",
         )
         arcpy.management.Dissolve(
@@ -181,7 +181,7 @@ class ArealdekkeDissolver:
         self.restore_data_polygon_without_feature_to_point(
             self.files["arealdekke_snaumark_dissolved"],
             self.files["arealdekke_snaumark"],
-            "dgfcd_feature_alpha",
+            "arealdekkeniva2",
             self.index_col,
         )
         self.restore_data_polygon_without_feature_to_point(

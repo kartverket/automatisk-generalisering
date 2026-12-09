@@ -1,5 +1,14 @@
+# Libraries
+
 import csv
+
 from collections import defaultdict
+from pathlib import Path
+
+
+# ========================
+# Functionality
+# ========================
 
 
 def sort_results(data: list) -> list:
@@ -92,7 +101,7 @@ def write_to_file(
 
 
 def load_rules(
-    csv_path: str, group_by_column: str | None = None
+    csv_path: Path, group_by_column: str | None = None
 ) -> tuple[dict, list[str]]:
     rules = defaultdict(list)
 
@@ -101,9 +110,9 @@ def load_rules(
         fieldnames = reader.fieldnames
 
         # Use provided column or default to first column
-        group_key = group_by_column or fieldnames[0]
+        group_key = group_by_column or (fieldnames[0] if fieldnames else None)
 
         for row in reader:
             rules[row[group_key]].append(row)
 
-    return dict(rules), fieldnames
+    return dict(rules), list(fieldnames if fieldnames else [])

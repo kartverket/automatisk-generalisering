@@ -80,7 +80,7 @@ class fc(StrEnum):
 
 @timing_decorator
 def buff_small_polygon_segments(
-    target: str, input_fc: str, output_fc: str, locked_fc: set, map_scale: str
+    target: str, input_fc: str, output_fc: str, locked_fc: str, map_scale: str
 ) -> None:
     """
     What:
@@ -92,7 +92,7 @@ def buff_small_polygon_segments(
         target (str): The land use type of the segments to be buffered
         input_fc (str): The feature class containing the original data with type 'target'
         output_fc (str): The feature class to store the buffered data
-        locked_fc (set): A set of feature classes representing locked areas
+        locked_fc (str): The feature class representing locked areas
         map_scale (str): The map scale for the operation
     """
     print(

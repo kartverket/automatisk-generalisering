@@ -7,11 +7,8 @@ import arcpy
 
 arcpy.env.overwriteOutput = True
 
-from pathlib import Path
-
 from composition_configs import core_config
 from custom_tools.decorators.timing_decorator import timing_decorator
-from custom_tools.general_tools.param_utils import initialize_params
 from file_manager import WorkFileManager
 from file_manager.n10.file_manager_arealdekke import Arealdekke_N10
 from generalization.n10.arealdekke.parameters.parameter_worker import (
@@ -126,7 +123,7 @@ def create_wfm_gdbs(wfm: WorkFileManager):
     }
 
 
-def data_selection(files: dict, feature: str, area_tol: int, tol: int) -> None:
+def data_selection(files: dict, feature: str, area_tol: int, tol: float) -> None:
     """
     Selects the relevant data needed for aggregation and stores it in separate feature classes.
 
@@ -134,7 +131,7 @@ def data_selection(files: dict, feature: str, area_tol: int, tol: int) -> None:
         files (dict): Dictionary with all the working files
         feature (str): Name of the feature type to fetch
         area_tol (int): Area tolerance for small enough area of the features
-        tol (int): Size tolerance for close proximity of the features
+        tol (float): Size tolerance for close proximity of the features
     """
     feature_lyr = "feature_lyr"
     arcpy.management.MakeFeatureLayer(
@@ -188,13 +185,13 @@ def data_selection(files: dict, feature: str, area_tol: int, tol: int) -> None:
     )
 
 
-def aggregate_small_features(files: dict, tol: int) -> None:
+def aggregate_small_features(files: dict, tol: float) -> None:
     """
     Aggregates the small features together into larger features.
 
     Args:
         files (dict): Dictionary with all the working files
-        tol (int): Size tolerance for how close the features should be to be aggregated together
+        tol (float): Size tolerance for how close the features should be to be aggregated together
     """
     arcpy.cartography.AggregatePolygons(
         in_features=files["close_features"],

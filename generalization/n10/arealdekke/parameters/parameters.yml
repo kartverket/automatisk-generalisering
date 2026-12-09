@@ -8,7 +8,7 @@ MinArea:
     - Minimum values for area of polygons in square meters
     - Polygons smaller than this will be eliminated or changed
   
-  N10:
+  n10:
     features: {
       "Snaumark": 225,
       "Grøntområde": 900,
@@ -38,7 +38,7 @@ MinWidth:
     - Minimum values for width of polygons in meters
     - Polygon segments smaller than this will be expanded or reduced to line format
   
-  N10:
+  n10:
     features: {
       "Alpinbakke": 6,
       "Bebygd": 10,
@@ -79,7 +79,7 @@ EliminateSmallPolygons:
     - Dont_remove_spikes is list of arealdekke values wont be buffered for spike selection
     - Integrate_tolerance is cluster tolerance in meters on integrate run in the end to fix small holes
   
-  N10:
+  n10:
     min_iq_area: 150   
     max_area_b_iq: 1500 
     exclude: 
@@ -108,6 +108,6 @@ GangSykkelDissolver:
     - Buffer distance = size of buffer that iterates out from roads to absorb gangvei
     - Length divide = length we use to decide if gangvei is adjecent to road or if they move out from road
   
-  N10:
+  n10:
     buffer_distance: 5
     length_divide: 45

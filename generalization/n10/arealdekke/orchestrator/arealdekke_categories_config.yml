@@ -4,7 +4,7 @@ Categories :
     accessibility : false
     reinsert : true
     order: 1
-    map_scale: N10
+    map_scale: n10
 
   - title : ElvFlate
     operations :
@@ -13,7 +13,7 @@ Categories :
     accessibility : true
     reinsert : true
     order: 2
-    map_scale: N10
+    map_scale: n10
 
   - title : Innsjo
     operations :
@@ -22,7 +22,7 @@ Categories :
     accessibility : true
     reinsert : true
     order: 3
-    map_scale: N10
+    map_scale: n10
 
   - title : InnsjoRegulert
     operations :
@@ -31,7 +31,7 @@ Categories :
     accessibility : true
     reinsert : true
     order: 4
-    map_scale: N10
+    map_scale: n10
 
   - title : Kanal
     operations :
@@ -40,14 +40,14 @@ Categories :
     accessibility : true
     reinsert : true
     order: 5
-    map_scale: N10
+    map_scale: n10
 
   - title : Hav
     operations :
     accessibility : false
     reinsert : true
     order: 6
-    map_scale: N10
+    map_scale: n10
 
   - title : Skog
     operations :
@@ -55,7 +55,7 @@ Categories :
     accessibility : true
     reinsert : false
     order: 7
-    map_scale: N10
+    map_scale: n10
 
   - title : Jordbruk
     operations :
@@ -63,7 +63,7 @@ Categories :
     accessibility : true
     reinsert : false
     order: 8
-    map_scale: N10
+    map_scale: n10
   
   - title : Bergverk
     operations :
@@ -71,7 +71,7 @@ Categories :
     accessibility : true
     reinsert : false
     order: 9
-    map_scale: N10
+    map_scale: n10
   
   - title : Industri
     operations :
@@ -79,7 +79,7 @@ Categories :
     accessibility : true
     reinsert : false
     order: 10
-    map_scale: N10
+    map_scale: n10
 
   - title : GravUrnelund
     operations :
@@ -87,32 +87,32 @@ Categories :
     accessibility : true
     reinsert : false
     order: 11
-    map_scale: N10
+    map_scale: n10
 
   - title : Innmarksbeite
     operations :
     accessibility : true
     reinsert : true
     order: 12
-    map_scale: N10
+    map_scale: n10
 
   - title : Myr
     operations :
     accessibility : true
     reinsert : true
     order: 13
-    map_scale: N10
+    map_scale: n10
 
   - title : Snaumark
     operations :
     accessibility : true
     reinsert : true
     order: 14
-    map_scale: N10
+    map_scale: n10
 
   - title : Snoisbre
     operations :
     accessibility : true
     reinsert : true
     order: 15
-    map_scale: N10
+    map_scale: n10
