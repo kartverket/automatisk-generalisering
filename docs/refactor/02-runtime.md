@@ -264,9 +264,11 @@ A declaration must be constructible by importing its module and calling a declar
 **without reading data or invoking ArcPy**. Deriving the graph, computing classification, and
 validating all require reading every declaration without running anything.
 
-Enforce it: a test that constructs every declaration in a subprocess with `arcpy` import
-blocked and filesystem access denied. Without it, someone will eventually open a feature class
-to decide an output name.
+Enforce it: a test that imports every declaration module in a subprocess with the `arcpy`
+import blocked and filesystem access denied. The first half is
+`tests/static/test_fixtures_import_without_engine.py`, over the example pipelines; the second
+half is open as T7.10 in the task list. Without it, someone will eventually open a feature
+class to decide an output name.
 
 ### 2.7 Configs and tuning
 
@@ -430,7 +432,10 @@ declared handle once, creates the workspaces, checks the stage inputs are presen
 each call one `ScratchScope` from `scope_for` with the call identity as its namespace and one
 materialiser, so two calls of one operation get two workspaces and two sets of internal handles
 (A29). After each operation it asks `TableOps.exists` and `data_type_of` for every declared
-output and raises `OutputMissing` naming the call.
+output and raises `OutputMissing` naming the call. The run is two functions, `prepare`
+(materialise, create the workspaces) and `run_prepared` (check the inputs, dispatch, sweep),
+because nothing places a stage input yet: what does, today the stage test's seeding and later
+the copy into the stage workspace, runs between them.
 
 **Repeated scope labels auto-index** (`build_topology`, `build_topology_2`), because the same
 helper is legitimately called twice. First occurrence unnumbered. A repeated *leaf* name within

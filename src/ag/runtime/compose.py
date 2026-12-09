@@ -2,8 +2,9 @@
 
 What: `PortSet`, the four processing ports as instances typed by their Protocols;
 `build_toolbox`, which assembles the `Toolbox` from one; `arcpy_ports`, the set over the
-ArcPy adapter on a session this module opens; `NoGraphOps`, what stands in the graph slot
-while `GraphOps` has no members.
+ArcPy adapter on a session this module opens, and `ports_on`, the same set over a session
+the caller holds; `NoGraphOps`, what stands in the graph slot while `GraphOps` has no
+members.
 
 How: `build_toolbox` takes instances and never an adapter name, so the import contracts
 and not a settings value decide which adapter a toolbox holds: this module cannot import
@@ -24,7 +25,7 @@ from typing import TYPE_CHECKING
 
 from ag.adapters.arcpy.cartographic_ops import ArcpyCartographicOps
 from ag.adapters.arcpy.geometry_ops import ArcpyGeometryOps
-from ag.adapters.arcpy.session import open_session
+from ag.adapters.arcpy.session import ArcpySession, open_session
 from ag.adapters.arcpy.table_ops import ArcpyTableOps
 from ag.ports.cartographic_ops import CartographicOps
 from ag.ports.geometry_ops import GeometryOps
@@ -60,7 +61,13 @@ def build_toolbox(*, ports: PortSet) -> Toolbox:
 
 def arcpy_ports() -> PortSet:
     """The ports over the ArcPy adapter, on a session opened here."""
-    session = open_session()
+    return ports_on(open_session())
+
+
+def ports_on(session: ArcpySession) -> PortSet:
+    """The ports over the ArcPy adapter on `session`: what `arcpy_ports` composes once it
+    has opened the session, and what a test process, which holds its one session already,
+    composes directly (ADR-0018 AR-D27)."""
     return PortSet(
         geometry=ArcpyGeometryOps(session=session),
         table=ArcpyTableOps(session=session),

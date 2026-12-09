@@ -1,6 +1,4 @@
-"""TEMPLATE / EXAMPLE — a worked pipeline. Target: `src/ag/pipelines/road/n100.py`.
-
-The complete (N100, road) pipeline in one file.
+"""The complete (N100, road) pipeline in one file.
 
 Contrast with the building example, which splits objects and stages across two
 modules. THAT IS A LAYOUT CHOICE, NOT A MODEL CHANGE - the declarations are
@@ -55,9 +53,11 @@ WHAT THIS EXAMPLE SHOWS THAT BUILDING DOES NOT
 
 from __future__ import annotations
 
-from ag.core.types import Classification, DataType, InputRole, ObjectName, Scale
 from ag.core.data_objects import Derived
-from example_pipelines.operations.road import (
+from ag.core.handles import Handles, handle
+from ag.core.pipeline import Pipeline, Publish, Stage, StageInput, StageOutput
+from ag.core.types import Classification, DataType, InputRole, ObjectName, Scale
+from tests.fixtures.example_pipelines.operations.road import (
     calculate_road_hierarchy,
     finalize_road_attributes,
     join_admin_attributes,
@@ -70,17 +70,15 @@ from example_pipelines.operations.road import (
     snap_to_source_geometry,
     thin_road_network,
 )
-from example_pipelines.operations.road.tuning import n100 as tuning
-from ag.core.operations import Handles, handle
-from ag.core.pipeline import Pipeline, Publish, Stage, StageInput, StageOutput
-from example_pipelines.products import (
+from tests.fixtures.example_pipelines.operations.road.tuning import n100 as tuning
+from tests.fixtures.example_pipelines.products import (
     N50_ROAD,
     N100_RAILWAY,
     N100_ROAD,
     N100_ROAD_JUNCTION_POINTS,
     N100_ROAD_SNAP_DISPLACEMENT,
 )
-from example_pipelines.sources import ADMIN_AREAS, NVDB_ROADS
+from tests.fixtures.example_pipelines.sources import ADMIN_AREAS, NVDB_ROADS
 
 TABLE = DataType.TABLE
 
@@ -141,8 +139,8 @@ influenced it.
 ROAD = Derived("road", origin=(N50_ROAD, ADMIN_AREAS))
 """The headline product, published as N100_ROAD.
 
-NOTE ITS ORIGIN IS ENTIRELY CLOUD_OK - both N50_ROAD and ADMIN_AREAS are on gs://
-with no restriction. Its computed CLASSIFICATION is nonetheless PREM_ONLY, because
+NOTE ITS ORIGIN IS ENTIRELY CLOUD_OK: neither N50_ROAD nor ADMIN_AREAS carries a
+restriction. Its computed CLASSIFICATION is nonetheless PREM_ONLY, because
 NVDB_ROADS reaches the stage that produces its ancestor. See the Publish below.
 """
 
@@ -459,14 +457,9 @@ ROAD_N100 = Pipeline(
         Publish(obj=SNAP_DISPLACEMENT, identity=N100_ROAD_SNAP_DISPLACEMENT),
     ),
 )
-"""PLACEMENT: NVDB_ROADS is on s3://, so the whole pipeline runs on-prem - decided
-once, here, never mid-pipeline. Its other three external inputs are on GCS, read over
-outbound HTTPS. That is the ordinary case.
-
-Note `external_inputs` is not passed. It is a derived property over the stages,
-because a hand-written list would be a second artifact restating what the stages
-already declare - and since placement is its only consumer, a stale list means a
-pipeline silently scheduled in the wrong environment.
+"""ONE ENVIRONMENT. Nothing here decides where a stage runs, and a pipeline carries no
+list of what it reads from outside: classification decides where a product may be
+stored, and that is all a location is ever compared against (ADR-0018 Direction 6).
 
 PUBLISH IS THE HANDOFF, AND IT IS WHERE THE STORAGE TIER CHANGES. Everything a stage
 uploads goes to locations.scratch_location under the run's own prefix, and lives only
@@ -484,22 +477,22 @@ reached the network stage, and policy.classification_of joins over everything th
 reached a stage, context included.
 
   ROAD               reclassified to CLOUD_OK, which is why N100_ROAD's declared
-                     location is a gs:// bucket. The assertion: at N100, with
+                     location is among the open products. The assertion: at N100, with
                      SIMPLIFICATION_TOLERANCE_M=30 and SMOOTHING_TOLERANCE_M=75
                      applied after snapping, the geometry no longer resolves what
                      made the NVDB source restricted. That is a claim about CONTENT
                      that no machine can evaluate, so it lives here, greppable, and
-                     takes effect at the moment of the on-prem to cloud copy.
+                     takes effect at the moment of the copy to that location.
 
                      Note it cites two values that now live in
-                     example_scale_tuning/n100.py. Changing either of them changes
+                     tuning/scale/n100.py. Changing either of them changes
                      what this assertion is claiming, which is an argument for the
                      resolved-config dump being part of the review.
 
   JUNCTION_POINTS    NOT reclassified. Point positions at interchanges are far
                      closer to the source geometry than a smoothed centreline is, so
                      the same argument does not carry. It stays PREM_ONLY and
-                     publishes to the s3:// location on its identity.
+                     publishes to the restricted location on its identity.
 
   SNAP_DISPLACEMENT  NOT reclassified, and this one is not a judgement call at all.
                      The table is the difference between the published geometry and
@@ -513,7 +506,7 @@ per-pipeline declassification would have swept both the junction points and the
 displacement table along with the road product, silently, and nobody reviewing the
 pipeline would have seen two further decisions being made.
 
-CLOSING THE LOOP: example_building_n100_objects reads N100_ROAD as a StageInput.
+CLOSING THE LOOP: pipelines/building/n100_stages.py reads N100_ROAD as a StageInput.
 This Publish is what produces that identity, so StageRegistry.identity_producer()
 links them and building_n100 depends on this pipeline's conflict_resolution stage.
 """

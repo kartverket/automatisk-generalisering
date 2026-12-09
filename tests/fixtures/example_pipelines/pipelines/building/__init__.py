@@ -1,1 +1,1 @@
-"""TEMPLATE — not shipped. Target package: `src/ag/pipelines/building/`."""
+"""The (N100, building) declarations: objects in one module, stages in another."""

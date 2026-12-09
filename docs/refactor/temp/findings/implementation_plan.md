@@ -550,8 +550,8 @@ Still open under T2.13: the stage entry point's binding and the loose-file check
 - The example fixtures go live: the `tests/fixtures/example_pipelines` exclusions in
   `[tool.pyright]` and `[tool.ruff]` of `pyproject.toml` are both removed in this slice, so the
   fixtures are type-checked, formatted, linted and collected from here on; with the skeleton's fixture
-  stage, two operations using only `select` and `explode_multipart`, derived from the building
-  example.
+  stage, two operations using only `read_rows`, `select` and `explode_multipart`, derived from
+  the building example's selection stage, with `data_selection` in T2.1's form.
 - That stage run through `run_operations` under the fake in CI and under ArcPy in the image.
 - No test-support stopgap for workspaces: under both adapters the manager creates what it names,
   through the port.
@@ -575,8 +575,9 @@ Still open under T2.13: the stage entry point's binding and the loose-file check
 - `runtime/stage_ref.py` rejects `ag.adapters.fakes.*`, `ag.runtime.*` and a non-`Stage`
   attribute before importing anything; import-linter row 18 fails when `runtime/compose.py` is
   made to import the fake.
-- The surface-completeness run (spy) still executes every fixture operation it can reach with
-  the methods declared so far, and says which operations it skipped and why.
+- The surface-completeness run (spy) executes every operation of every fixture stage and lists,
+  per operation, the port methods it recorded that no Protocol declares; the list empties as the
+  ports are declared.
 - The guide exists and has been followed once by someone other than its author (Task C, §3.1).
 
 **Design record.** T2.12 marked done and A5.7 migrated; `02-runtime.md` §4.2 and §4.3 updated for the collision rule as implemented, workspace creation through the port and the dump; `03-architecture.md` §4.4 and §4.6 updated for `compose`, `stage_ref` and the fake's import contract; the template's `README.md` claims that no longer hold are removed. T7.8, the pass that takes placement and the cloud out of `02-runtime.md` and `03-architecture.md`, is done before the slice merges.
@@ -787,9 +788,13 @@ against the Protocol (T4.2) closes the slice.
 against the facade; 2b for `buffer_dissolve`.
 
 **Done when.** Every A12.11 row has a method and every row-producing method has a row (T4.2);
-the conformance suite has a case per method; `tools/run_example` shows no `AttributeError` off
-`tb` for either fixture pipeline; the ArcPy capability record names every `MINT` method the
-adapter honours.
+the conformance suite has a case per method; `tools/run_example` lists no undeclared method for
+either fixture pipeline; the ArcPy capability record names every `MINT` method the adapter
+honours. Each method declared here removes the type-checker marks on its call sites in
+`tests/fixtures/example_pipelines/`, and `tests/static/test_fixture_ignores.py`, which holds the
+marks equal to the calls no Protocol declares, fails until it does; the fixture placeholders
+`DissolveOption` and `VertexPosition` in `operations/pending_values.py` go with `dissolve` and
+`extract_vertices`.
 
 **Design record.** Per method, in its pull request: the A12.11 row it implements is struck with a pointer to the Protocol docstring, and the task it belongs to (T2.2, T2.5, T2.6, T2.7, T2.8, T2.9) is updated. At the close: T4.2 done, A12.10 to A12.12 and A12.11a migrated, and `04-migration.md` §1 updated with what each legacy tool became.
 
@@ -1003,10 +1008,12 @@ exactly those and nothing else. No ArcPy. One to two days.
 **`check_publications` and the destinations item.** `02-runtime.md` §8 item 15:
 `policy.publication_classification` must permit the identity's location. Today no location
 carries a storage classification, so nothing can fail, and the check waits for the destinations
-item to name an on-prem destination a classification forbids. Acceptance when that item closes: a
-minimal fixture with a restricted object published to a location its classification does not
-permit is reported; the building example's deliberately inconsistent `N100_BUILDING_POLYGONS`
-publication, and the fixtures' `gs://` locations and their docstrings, are rewritten there.
+item (T5.6) to say how a location carries one. Acceptance when that item closes: a minimal
+fixture with a restricted object published to a location its classification does not permit is
+reported, and so is the building example's deliberately inconsistent `N100_BUILDING_POLYGONS`
+publication. The fixtures' locations are `s3://` and their docstrings speak of classification
+only, since nothing decides where a stage runs (ADR-0018 AR-R9); the item rewrites the sentences
+that wait for it.
 
 **Task C: the first widening method, `GeometryOps.buffer`.**
 **Starts after 1c, when the guide exists.** Files: `src/ag/ports/geometry_ops.py`,

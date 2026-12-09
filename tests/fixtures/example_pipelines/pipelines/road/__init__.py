@@ -1,1 +1,1 @@
-"""TEMPLATE — not shipped. Target package: `src/ag/pipelines/road/`."""
+"""The (N100, road) declarations, in one module."""

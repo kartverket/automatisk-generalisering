@@ -1,6 +1,4 @@
-"""TEMPLATE / EXAMPLE — a worked pipeline. Target: `src/ag/operations/building/tuning/n100.py`.
-
-Building tuning at N100. One `replace` delta per config, and nothing else.
+"""Building tuning at N100. One `replace` delta per config, and nothing else.
 
 Note it spends the SAME scale constants the road pipeline does. That is the whole
 point of tuning/scale/: SIMPLIFICATION_TOLERANCE_M is a fact about the map at
@@ -13,11 +11,11 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from example_pipelines.operations.building.tuning import (
+from tests.fixtures.example_pipelines.operations.building.tuning import (
     DISPLACEMENT_FEATURE_BASE,
     SIMPLIFY_POLYGONS_BASE,
 )
-from example_pipelines.tuning.scale import n100 as scale
+from tests.fixtures.example_pipelines.tuning.scale import n100 as scale
 
 SIMPLIFY_POLYGONS = replace(
     SIMPLIFY_POLYGONS_BASE, tolerance_m=scale.SIMPLIFICATION_TOLERANCE_M

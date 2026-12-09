@@ -1,10 +1,8 @@
-"""TEMPLATE / EXAMPLE — a worked pipeline. Target: `src/ag/tuning/scale/__init__.py`.
+"""Cartographic constants shared across objects at one scale.
 
-Cartographic constants shared ACROSS objects at one scale.
-
-In reality this is `tuning/scale/`. One module per scale, holding the values that
-are properties of the MAP rather than of any one pipeline: what is visible at this
-scale, what separation reads as two features rather than one.
+One module per scale, holding the values that are properties of the map rather than
+of any one pipeline: what is visible at this scale, what separation reads as two
+features rather than one.
 
 WHY THIS LAYER EXISTS SEPARATELY FROM AN OBJECT'S TUNING
 

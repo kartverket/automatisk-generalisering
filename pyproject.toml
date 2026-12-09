@@ -32,17 +32,16 @@ dev = [
 where = ["src"]
 
 # Ruff is the one formatter and linter for the whole repository. `force-exclude` keeps the
-# exclusion in force when a file is passed explicitly, as an editor does; the example
-# pipelines are excluded while they are inert, and the exclusion goes when they go live;
-# the template the new code is lifted from, module by module, and the staging scripts are
-# excluded because neither ships and both are deleted; Markdown is excluded because ruff
-# would otherwise reformat the Python examples inside documents. Patterns are root-anchored (`dir/**`, `./file.py`): a bare name would match that name
-# anywhere in the tree, `src/ag/generalization/` included.
+# exclusion in force when a file is passed explicitly, as an editor does; the template the
+# new code is lifted from, module by module, and the staging scripts are excluded because
+# neither ships and both are deleted; Markdown is excluded because ruff would otherwise
+# reformat the Python examples inside documents. Patterns are root-anchored (`dir/**`,
+# `./file.py`): a bare name would match that name anywhere in the tree,
+# `src/ag/generalization/` included.
 [tool.ruff]
 target-version = "py313"
 force-exclude = true
 extend-exclude = [
-    "tests/fixtures/example_pipelines",
     "docs/refactor/template_code/**",
     "docs/refactor/temp/**",
     "*.md",
@@ -131,17 +130,13 @@ known-first-party = [
 
 # Strict over the new code only, by path: the legacy packages and tests_legacy/ are outside
 # the include list, and `strict` names the checked roots so that a legacy file opened in
-# an editor is analysed in standard mode, not strict. The example pipelines are excluded
-# while they are inert; the exclusion goes when they go live. `extraPaths` lets the static
-# tests import the scripts under tools/ the way pytest does, and makes `src` resolve as
-# local source rather than as the installed library, which strict mode would otherwise
-# ask stubs for.
+# an editor is analysed in standard mode, not strict. `extraPaths` lets the static tests
+# import the scripts under tools/ the way pytest does, and makes `src` resolve as local
+# source rather than as the installed library, which strict mode would otherwise ask
+# stubs for.
 [tool.pyright]
 include = ["src", "tests", "tools"]
-exclude = [
-    "**/__pycache__",
-    "tests/fixtures/example_pipelines",
-]
+exclude = ["**/__pycache__"]
 extraPaths = ["tools", "src"]
 typeCheckingMode = "standard"
 strict = ["src", "tests", "tools"]

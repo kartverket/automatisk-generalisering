@@ -1,1 +1,1 @@
-"""TEMPLATE — not shipped. Target package: `src/ag/pipelines/`."""
+"""The worked examples' stage and pipeline declarations, one package per object."""

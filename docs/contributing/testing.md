@@ -66,8 +66,9 @@ tests/
   goldens/         recorded artifacts and their replay tests
   invariance/      K = 4 against K = 16, local processes; ArcPy
   smoke/           one real stage end to end; ArcPy
-  support/         engine-neutral builders, the adapter fixture, local_scope, .gdb builders
-  fixtures/        example_pipelines/ (inert until the modules it imports exist), row fixtures
+  support/         engine-neutral builders, the adapter fixture, local_scope.py, .gdb builders
+  fixtures/        example_pipelines/ (the worked examples; type-checked, run by the stage
+                   tests and tools/run_example.py), row fixtures
 tests_legacy/      the tests of the legacy packages
 ```
 

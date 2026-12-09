@@ -2,14 +2,19 @@
 
 What: `run_stage` runs one `Stage` on the toolbox and settings it is handed: a fresh
 scratch root under the configured one, the scratch manager at partition index 0, the
-operations, the scratch dump and the root's removal. `run_operations` materialises every
-declared handle once, creates the workspaces, checks that the stage inputs are present,
-runs the operations in listed order and sweeps each one's outputs. `scratch_manager`
-builds the manager for a stage over a root, so a test seeds inputs at the paths the run
-will read. `SUPPLIERS` maps each `Injected` kind to what builds it.
+operations, the scratch dump and the root's removal. `run_operations` is `prepare`, which
+materialises every declared handle and creates the workspaces, followed by
+`run_prepared`, which checks that the stage inputs are present, runs the operations in
+listed order and sweeps each one's outputs. `scratch_manager` builds the manager for a
+stage over a root, so a test seeds inputs at the paths the run will read. `SUPPLIERS`
+maps each `Injected` kind to what builds it.
 
-How: one materialisation pass for the whole stage, since a declared handle lives in the
-stage workspace so that operation B reads what operation A wrote. Dispatch is a keyword
+How: one materialisation for the whole stage, since a declared handle lives in the stage
+workspace so that operation B reads what operation A wrote; `materialize` is idempotent,
+so both halves call it and the second call validates nothing new. The two halves are
+separate functions because nothing here places a stage input yet: a test that runs a
+stage on an engine creates the workspaces through `prepare`, seeds the inputs into the
+stage workspace, and continues with `run_prepared`. Dispatch is a keyword
 splat: `@operation` resolved the parameter names at import, including what each
 operation calls its scratch scope and its toolbox, and `_supply` builds the value of each
 kind from `SUPPLIERS`; a kind without a supplier is an `InjectionError`. One scope and
@@ -124,14 +129,26 @@ def run_stage(
 
 
 def run_operations(stage: Stage, manager: ScratchFileManager, toolbox: Toolbox) -> None:
-    """Materialises every declared handle once, creates the workspaces, checks the
-    inputs, then runs the operations in listed order, sweeping each one's outputs."""
-    identities = stage.call_identities()
-    materialized: Materialized = {
-        declared: manager.handle(declared)
-        for declared in dict.fromkeys(stage.all_handles())
-    }
+    """The stage's work between root creation and the dump: `prepare`, then
+    `run_prepared`."""
+    prepare(stage, manager)
+    run_prepared(stage, manager, toolbox)
+
+
+def prepare(stage: Stage, manager: ScratchFileManager) -> None:
+    """Materialises every declared handle, which refuses two names the engine would treat
+    as one before anything is created, then creates the workspaces. Nothing goes through a
+    port, so a caller that places the stage inputs itself does so after this and before
+    `run_prepared`."""
+    materialize(stage, manager)
     manager.create_workspaces()
+
+
+def run_prepared(stage: Stage, manager: ScratchFileManager, toolbox: Toolbox) -> None:
+    """After `prepare`: checks the inputs, then runs the operations in listed order,
+    sweeping each one's outputs."""
+    identities = stage.call_identities()
+    materialized = materialize(stage, manager)
     check_inputs(stage, materialized=materialized, table=toolbox.table)
     for call in stage.operations:
         identity = identities[call]
@@ -153,6 +170,16 @@ def run_operations(stage: Stage, manager: ScratchFileManager, toolbox: Toolbox) 
         sweep_outputs(
             call, identity=identity, materialized=materialized, table=toolbox.table
         )
+
+
+def materialize(stage: Stage, manager: ScratchFileManager) -> Materialized:
+    """Every declared handle of `stage` materialised into the stage workspace, once each;
+    the same handle again gets the same path, so `prepare` and `run_prepared` both call
+    this and agree."""
+    return {
+        declared: manager.handle(declared)
+        for declared in dict.fromkeys(stage.all_handles())
+    }
 
 
 def _supply(

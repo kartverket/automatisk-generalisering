@@ -1,23 +1,17 @@
-"""TEMPLATE / EXAMPLE — a worked pipeline. Target: `src/ag/operations/road/tuning/n100.py`.
+"""Road tuning at N100. One `replace` delta per config, and nothing else.
 
-Road tuning at N100. One `replace` delta per config, and nothing else.
-
-READ THIS AS A DIFF. Everything not mentioned here is the base value in
-example_road_tuning/__init__.py, and everything mentioned here is either an N100
-cartographic constant or a road-specific N100 judgement. That is the whole point of
-base-plus-one-delta: a reviewer sees exactly what N100 changes, on one screen.
-
-`dump_tuning.py n100 road` prints the resolved result, which is what makes the
-no-merge-mechanism rule verifiable rather than aspirational - every value below is
-module-level `replace` evaluated at import, so the dump is a read, not a
-simulation.
+Read this as a diff. Everything not mentioned here is the base value in the package
+module, and everything mentioned here is either an N100 cartographic constant or a
+road-specific N100 judgement, so a reviewer sees exactly what N100 changes on one
+screen. Every value is a module-level `replace` evaluated at import: resolving a
+config is a read, not a computation.
 """
 
 from __future__ import annotations
 
 from dataclasses import replace
 
-from example_pipelines.operations.road.tuning import (
+from tests.fixtures.example_pipelines.operations.road.tuning import (
     HIERARCHY_BASE,
     JOIN_ADMIN_BASE,
     MERGE_DIVIDED_BASE,
@@ -30,7 +24,7 @@ from example_pipelines.operations.road.tuning import (
     SNAP_BASE,
     THIN_ROAD_BASE,
 )
-from example_pipelines.tuning.scale import n100 as scale
+from tests.fixtures.example_pipelines.tuning.scale import n100 as scale
 
 NETWORK_WEIGHTS = replace(NETWORK_WEIGHTS_BASE, local=0.25)
 """Local roads matter less at N100 than at N50 - most of them do not survive.

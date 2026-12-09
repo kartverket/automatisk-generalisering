@@ -1,19 +1,11 @@
-"""TEMPLATE / EXAMPLE — a worked pipeline. Target: `src/ag/operations/building/tuning/__init__.py`.
+"""Base building configs. Every field stated exactly once.
 
-BASE building configs. Every field stated exactly once.
-
-In reality `generalization/building/tuning/__init__.py`.
-
-SAME SHAPE AS THE ROAD TUNING PACKAGE, DELIBERATELY. dump_tuning.py resolves
-`example_<object>_tuning.<scale>` for any object, so a one-off flat layout for the
-smaller pipeline would mean the tool that makes the no-resolution-mechanism rule
-verifiable only works for pipelines big enough to have bothered. Two operations is
-enough to be worth the package.
+The same shape as the road tuning package, so one layout serves every object.
 """
 
 from __future__ import annotations
 
-from example_pipelines.operations.building import (
+from tests.fixtures.example_pipelines.operations.building import (
     DisplacementFeatureConfig,
     SimplifyPolygonsConfig,
 )
