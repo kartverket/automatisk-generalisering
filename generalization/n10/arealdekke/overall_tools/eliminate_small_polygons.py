@@ -8,6 +8,9 @@ from custom_tools.general_tools.geometry_tools import GeometryValidator
 from custom_tools.general_tools.partition_iterator import PartitionIterator
 from file_manager import WorkFileManager
 from file_manager.n10.file_manager_arealdekke import Arealdekke_N10
+from generalization.n10.arealdekke.parameters.parameter_dataclasses import (
+    EliminateSmallPolygonsParameters,
+)
 from generalization.n10.arealdekke.parameters.parameter_worker import (
     initialize_parameters,
     get_min_area,
@@ -31,8 +34,10 @@ class EliminateSmallPolygons:
         )
 
         self.map_scale = eliminate_small_polygons_config.map_scale
-        self.eliminate_parameters = initialize_parameters(
-            map_scale=self.map_scale, class_name="EliminateSmallPolygons"
+        self.eliminate_parameters: EliminateSmallPolygonsParameters = (
+            initialize_parameters(
+                map_scale=self.map_scale, class_name="EliminateSmallPolygons"
+            )
         )
         self.area_parameters = get_min_area(map_scale=self.map_scale)
 
@@ -237,6 +242,8 @@ class EliminateSmallPolygons:
         ]
 
         temp_in = input_fc
+        temp_out = None
+
         for arealdekke, min_area in (
             (k, v)
             for k, v in self.area_parameters.features.items()

@@ -128,7 +128,7 @@ class GangSykkelDissolver:
         arcpy.management.MakeFeatureLayer(
             in_features=self.files["gangsykkel_input"],
             out_layer=samferdsel,
-            where_clause="arealdekke = 'Samferdsel' AND arealbruk_underklasse <> 'GangSykkelVeg'",
+            where_clause="arealdekke = 'Samferdsel' AND arealbruklandunderklasse <> 'GangSykkelVeg'",
         )
         arcpy.management.CopyFeatures(
             in_features=samferdsel,
@@ -139,7 +139,7 @@ class GangSykkelDissolver:
         arcpy.management.MakeFeatureLayer(
             in_features=self.files["gangsykkel_input"],
             out_layer=gangsykkel,
-            where_clause="arealdekke = 'Samferdsel' AND arealbruk_underklasse = 'GangSykkelVeg'",
+            where_clause="arealdekke = 'Samferdsel' AND arealbruklandunderklasse = 'GangSykkelVeg'",
         )
         arcpy.management.CopyFeatures(
             in_features=gangsykkel,
@@ -149,9 +149,9 @@ class GangSykkelDissolver:
         self._dissolve_and_restore(
             in_feature=self.files["gangsykkel_gangsykkel"],
             out_feature=self.files["gangsykkel_gangsykkel_dissolved"],
-            dissolve_fields=["arealdekke", "arealbruk_underklasse", self.index_col],
+            dissolve_fields=["arealdekke", "arealbruklandunderklasse", self.index_col],
             restore_source=self.files["gangsykkel_gangsykkel"],
-            restore_field="arealbruk_underklasse",
+            restore_field="arealbruklandunderklasse",
             index_col=self.index_col,
         )
 
@@ -248,9 +248,9 @@ class GangSykkelDissolver:
         self._dissolve_and_restore(
             in_feature=current_gangsykkel,
             out_feature=self.files["gangsykkel_final_gangsykkel_dissolved"],
-            dissolve_fields=["arealdekke", "arealbruk_underklasse", self.index_col],
+            dissolve_fields=["arealdekke", "arealbruklandunderklasse", self.index_col],
             restore_source=self.files["gangsykkel_gangsykkel"],
-            restore_field="arealbruk_underklasse",
+            restore_field="arealbruklandunderklasse",
             index_col=self.index_col,
         )
 
@@ -282,7 +282,7 @@ class GangSykkelDissolver:
         arcpy.management.MakeFeatureLayer(
             in_features=self.files["gangsykkel_final_merge_singlepart"],
             out_layer=gangsykkel_final_merge_singlepart_lyr,
-            where_clause=f"arealbruk_underklasse = 'GangSykkelVeg' AND Shape_Length < {self.gang_sykkel_parameters.length_divide}",
+            where_clause=f"arealbruklandunderklasse = 'GangSykkelVeg' AND Shape_Length < {self.gang_sykkel_parameters.length_divide}",
         )
 
         arcpy.management.Eliminate(
@@ -323,7 +323,7 @@ class GangSykkelDissolver:
         grown_ids: list,
         grown_layer: str,
         not_grown_layer: str,
-    ) -> str:
+    ) -> None:
         """Create layers splitting the features from current_samferdsel that have grown (based on grown_ids)"""
         where_clause_in = f"{self.index_col} IN ({','.join(map(str, grown_ids))})"
         arcpy.management.MakeFeatureLayer(
@@ -500,7 +500,7 @@ class GangSykkelDissolver:
         e.eliminate_holes(
             input_fc=self.files["gangsykkel_final_dissolve_looping"],
             output_fc=self.output_feature,
-            selection="arealdekke = 'Samferdsel' AND arealbruk_underklasse <> 'GangSykkelVeg'",
+            selection="arealdekke = 'Samferdsel' AND arealbruklandunderklasse <> 'GangSykkelVeg'",
             wfm=self.wfm,
         )
         self.wfm.delete_created_files()

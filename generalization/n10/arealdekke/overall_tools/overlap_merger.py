@@ -5,6 +5,7 @@ import arcpy
 arcpy.env.overwriteOutput = True
 
 from composition_configs import core_config
+from custom_tools.decorators.timing_decorator import timing_decorator
 from file_manager import WorkFileManager
 from file_manager.n10.file_manager_arealdekke import Arealdekke_N10
 
@@ -13,6 +14,7 @@ from file_manager.n10.file_manager_arealdekke import Arealdekke_N10
 # ========================
 
 
+@timing_decorator
 def create_overlapping_land_use(
     input_fc: str,
     buffered_fc: str,

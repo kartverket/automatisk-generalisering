@@ -54,8 +54,8 @@ def change_attribute_value_category(
     field: str,
     category: str,
     new_category: str,
-    size_limit: int = None,
-    exception_category: str = None,
+    size_limit: int | None = None,
+    exception_category: str | None = None,
 ) -> None:
     """
     Changes the attribute value of the field with the specified category to the new value for features
@@ -73,7 +73,7 @@ def change_attribute_value_category(
     """
     # Relevant fields to copy for different categories
     relevant_fields = {
-        "Snaumark": [field, "dgfcd_feature_alpha"],
+        "Snaumark": [field, "arealdekkeniva2"],
         "Skog": [field, "treslag"],
     }
 

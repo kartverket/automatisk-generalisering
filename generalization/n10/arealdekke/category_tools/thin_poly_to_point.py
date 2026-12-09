@@ -271,7 +271,7 @@ def remove_small_pieces(input_fc: str, files: dict) -> None:
     )
 
 
-def data_preparation(complete_fc: str, files: dict, target: str = None) -> None:
+def data_preparation(complete_fc: str, files: dict, target: str | None = None) -> None:
     """
     Prepares the data for splitting.
 
@@ -322,13 +322,13 @@ def data_preparation(complete_fc: str, files: dict, target: str = None) -> None:
     )
 
 
-def create_split_points(files: dict, width: int) -> None:
+def create_split_points(files: dict, width: float) -> None:
     """
     Create and filter points where the original data should be splitted.
 
     Args:
         files (dict): Dictionary with all the working files
-        width (int): Minimum width of the target feature
+        width (float): Minimum width of the target feature
     """
     # A: Touching points
     create_featureclass_point(
@@ -590,7 +590,7 @@ def delete_non_duplicate_points(fc: str, identical_fc: str) -> None:
 
 
 def buffer_and_delete(
-    point_fc_1: str, point_fc_2: str, buffer_fc: str, distance: int
+    point_fc_1: str, point_fc_2: str, buffer_fc: str, distance: float
 ) -> None:
     "Buffers the points and deletes the points in the second dataset that intersect with the buffers"
     arcpy.analysis.Buffer(point_fc_1, buffer_fc, distance)
@@ -600,13 +600,13 @@ def buffer_and_delete(
 def make_orthogonal_cutline(
     point: arcpy.PointGeometry,
     centerline_geom: arcpy.Polyline,
-    length: int = 50,
-    spatial_ref: arcpy.SpatialReference = None,
+    length: float = 50,
+    spatial_ref: arcpy.SpatialReference | None = None,
 ) -> arcpy.Polyline:
     "Creates an orthogonal cutline from a point on the tangent of a centerline"
-    point: arcpy.Point = point.firstPoint
+    first_point: arcpy.Point = point.firstPoint
     # Nearest point on centerline
-    nearest = centerline_geom.snapToLine(point)
+    nearest = centerline_geom.snapToLine(first_point)
     pos = centerline_geom.measureOnLine(nearest)
 
     # Get tangent
@@ -629,15 +629,15 @@ def make_orthogonal_cutline(
     mag = np.sqrt(nx**2 + ny**2)
 
     if mag < 1e-9:
-        p1 = arcpy.Point(point.X, point.Y + length)
-        p2 = arcpy.Point(point.X, point.Y - length)
+        p1 = arcpy.Point(first_point.X, first_point.Y + length)
+        p2 = arcpy.Point(first_point.X, first_point.Y - length)
         return arcpy.Polyline(arcpy.Array([p1, p2]), spatial_reference=spatial_ref)
 
     nx /= mag
     ny /= mag
 
     # Build line
-    p1 = arcpy.Point(point.X + nx * length, point.Y + ny * length)
-    p2 = arcpy.Point(point.X - nx * length, point.Y - ny * length)
+    p1 = arcpy.Point(first_point.X + nx * length, first_point.Y + ny * length)
+    p2 = arcpy.Point(first_point.X - nx * length, first_point.Y - ny * length)
 
     return arcpy.Polyline(arcpy.Array([p1, p2]), spatial_reference=spatial_ref)

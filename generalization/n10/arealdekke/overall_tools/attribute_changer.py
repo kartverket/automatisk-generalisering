@@ -153,7 +153,10 @@ def change_attributes(input_fc: str, output_fc: str, new_fields: list) -> None:
 
 
 def create_new_fc(
-    input_fc: str, output_fc: str, new_fields: list = None, new_type: str = None
+    input_fc: str,
+    output_fc: str,
+    new_fields: list[str] | None = None,
+    new_type: str | None = None,
 ):
     """
     Creates a new fc with the same attributes as
@@ -204,6 +207,11 @@ def create_new_fc(
     print("✅ Feature class structure ready.\n")
 
 
+# =======================
+# Unused helpers
+# =======================
+
+
 def write_unique_combinations_and_counts_to_file(fc: str, attribute_list: list) -> None:
     """
     Prints the unique combinations of specific attributes along
@@ -231,17 +239,10 @@ def write_unique_combinations_and_counts_to_file(fc: str, attribute_list: list) 
 
     result = sort_results(result)
 
-    """
     attribute_text_file = r""
     write_to_file(result, attribute_text_file, attribute_list[1:])
-    """
 
     print("\n📘 Finished writing combinations.\n")
-
-
-# =======================
-# Slett alt under dette
-# =======================
 
 
 def list_feature_classes(folder: str) -> list[str]:
@@ -254,24 +255,3 @@ def list_feature_classes(folder: str) -> list[str]:
         feature_classes.extend(os.path.join(directory, name) for name in names)
 
     return feature_classes
-
-
-if __name__ == "__main__":
-    folder = r""
-    feature_classes = list_feature_classes(folder)
-    """
-    fc = r""
-    write_unique_combinations_and_counts_to_file(fc, ["arealdekkeNiva1", "arealdekkeNiva2", "arealbrukLandHovedklasse", "arealbrukLandUnderklasse", "grunnforhold"])
-    """
-    # """
-    k = 1
-    n = len(feature_classes)
-
-    for feature_class in feature_classes:
-        print(f"Processing feature class {k}/{n}: {feature_class}")
-        attribute_changer(
-            input_fc=feature_class,
-            output_fc=f"{feature_class}_attributes_changed",
-        )
-        k += 1
-    # """
