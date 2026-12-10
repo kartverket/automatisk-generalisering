@@ -382,7 +382,7 @@ def points_roads_near_water(files: dict) -> None:
     arcpy.management.MakeFeatureLayer(
         in_features=files["simplified_fc"],
         out_layer=road_lyr,
-        where_clause="medium = 'T' AND typeveg <> 'bilferje'",
+        where_clause="(medium = 'T' OR medium = 'B') AND typeveg <> 'bilferje'",
     )
     arcpy.management.SelectLayerByLocation(
         in_layer=road_lyr,
