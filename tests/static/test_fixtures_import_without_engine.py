@@ -3,15 +3,14 @@
 What: a subprocess installs a meta path finder that raises on any import of `arcpy` or a
 module under it, imports every module under `tests/fixtures/example_pipelines`, and
 prints how many; the test holds that count to the modules it finds itself, so a module
-the subprocess skipped would show. A second subprocess shows the finder bites, since a
-guard that never fires is not known to work. The filesystem half of §2.6 is not enforced
-here.
+the subprocess skipped would show. The filesystem half of §2.6 is not enforced here.
 
 Why: the declarations are read by derivation, classification and validation without
 running anything, so constructing one must need no engine; the fixtures are the
 declarations this repository has. A separate process, because this one may already hold
 the engine or the fake under its name. A case in `tools/break_once/cases/example_pipelines.py`
-adds an `import arcpy` to a fixture module and this test must then fail.
+adds an `import arcpy` to a fixture module and this test must then fail, which is also
+what shows the finder bites.
 """
 
 from __future__ import annotations
@@ -56,18 +55,6 @@ print(count)
 """
 )
 
-PROBE_THE_BLOCK = BLOCK_ARCPY + "import arcpy\n"
-
-
-def _run(code: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, "-c", code],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
 
 def test_every_fixture_module_imports_with_arcpy_blocked() -> None:
     expected = sum(
@@ -77,15 +64,14 @@ def test_every_fixture_module_imports_with_arcpy_blocked() -> None:
         )
     )
 
-    result = _run(IMPORT_EVERY_MODULE)
+    result = subprocess.run(
+        [sys.executable, "-c", IMPORT_EVERY_MODULE],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
 
     assert result.returncode == 0, result.stderr
     assert int(result.stdout.strip()) == expected
     assert expected > 0
-
-
-def test_the_block_refuses_the_engine_import() -> None:
-    result = _run(PROBE_THE_BLOCK)
-
-    assert result.returncode != 0
-    assert "arcpy is blocked" in result.stderr

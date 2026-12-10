@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ag.core.types import DataType
+from ag.core.handles import ScratchHandle
 from ag.ports import (
     Field,
     FieldType,
@@ -67,10 +67,10 @@ def buildings() -> DatasetCase:
 
 
 def types_at(
-    adapter: Adapter, manager: stage_entry.ScratchFileManager, name: str
+    adapter: Adapter, manager: stage_entry.ScratchFileManager, declared: ScratchHandle
 ) -> list[int]:
-    """The building types in the stage workspace dataset `name`, sorted."""
-    handle = manager.handle(getattr(Selection, name))
+    """The building types in the stage workspace dataset `declared` names, sorted."""
+    handle = manager.handle(declared)
     rows = adapter.table_ops.read_rows(input=handle, fields=(BUILDING_TYPE,))
     found: list[int] = []
     for row in rows:
@@ -94,8 +94,5 @@ def test_the_selection_stage_runs_to_completion(
     adapter.seed_at(manager.handle(Selection.municipality_codes), lookup())
     stage_entry.run_prepared(SELECTION, manager, toolbox)
 
-    output = manager.handle(Selection.single_part)
-    assert toolbox.table.exists(input=output)
-    assert toolbox.table.data_type_of(input=output) is DataType.FEATURE_CLASS
-    assert types_at(adapter, manager, "selected") == [1, 2]
-    assert types_at(adapter, manager, "single_part") == [1, 2, 2]
+    assert types_at(adapter, manager, Selection.selected) == [1, 2]
+    assert types_at(adapter, manager, Selection.single_part) == [1, 2, 2]

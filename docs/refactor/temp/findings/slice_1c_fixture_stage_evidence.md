@@ -98,14 +98,16 @@ below is engine-free; the one engine run is the image run.
   present on the recorder before the run; the group splitter ignores the input check's
   leading catalog calls; every operation's calls and its undeclared methods are printed and
   returned as `OperationRun` values. Test: `tests/unit/tools/test_run_example.py`.
-- `tests/unit/fixtures/test_road_operations.py`: the five declaration tests and the spy run
-  of `thin_road_network`, lifted; `local_scope` and `local` in `tests/support/local_scope.py`
+- `tests/unit/fixtures/test_road_operations.py`: the signature test, the config test and
+  the spy run of `thin_road_network`, lifted; the template's three tests of what the
+  decorator refuses at a declaration site are not, since `tests/unit/core` holds them;
+  `local_scope` and `local` in `tests/support/local_scope.py`
   with the scope's namespace set. The template's ArcPy test is not lifted; the conformance
   stage test is its engine-facing counterpart.
 - `tests/static/test_fixtures_import_without_engine.py`: a subprocess with a meta path
   finder that raises on `arcpy` imports every fixture module and prints the count, held to
-  the count the test finds; a second subprocess shows the finder bites.
-- `tools/break_once/cases/example_pipelines.py`, E1 to E7, and its suite.
+  the count the test finds; E2 is what shows the finder bites.
+- `tools/break_once/cases/example_pipelines.py`, E1 to E9, and its suite.
 - Records: `implementation_plan.md` §2.2 slice 1c (the fixture bullet, the done-when spy
   line) and slice 4 (done-when: the marks and the placeholders retire per method);
   `TASKS.md` T2.1 (status, the subquery bullet, files touched), T0.3, T2.10 and T5.3

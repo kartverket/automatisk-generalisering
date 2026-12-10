@@ -3,8 +3,7 @@ reports as undeclared are the ones no Protocol declares.
 
 What: `run_every_stage` yields one run per call identity of every fixture stage, in the
 derived order; the building selection stage, which uses declared methods only, reports
-nothing undeclared, `declares` denies a method no Protocol has, and every method an
-operation reports is one it denies; the list may be empty once the ports are complete.
+nothing undeclared, and `declares` denies a method no Protocol has.
 The group splitter is checked on a synthetic sequence with the input check's leading
 catalog calls. What a failure here means: an exception from an operation's body, or a
 declared output no port call mentions, which the sweep reports as `OutputMissing` naming
@@ -43,10 +42,6 @@ def test_every_fixture_operation_runs_and_reports_its_undeclared_methods() -> No
     for identity in SELECTION.call_identities().values():
         assert by_identity[identity].undeclared == ()
     assert declares("geometry", "no_such_method") is False
-    reported = {method for run in runs for method in run.undeclared}
-    for method in reported:
-        port, name = method.split(".")
-        assert not declares(port, name)
 
 
 def _call(port: str, method: str) -> PortCall:

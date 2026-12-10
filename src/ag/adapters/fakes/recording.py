@@ -107,9 +107,6 @@ class Recorder:
             for item in value:
                 self._note(item)
 
-    def since(self, mark: int) -> tuple[PortCall, ...]:
-        return tuple(self.calls[mark:])
-
 
 _EMPTY_RESULTS: Mapping[str, object] = {
     TableOps.read_rows.__name__: (),
