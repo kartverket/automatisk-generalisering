@@ -30,6 +30,7 @@ _STATE_FIELD = "fan_in_state"
 _CLAIMED = "claimed"
 _UNCLAIMED = "unclaimed"
 _UNMATCHED = "unmatched"
+_DISPLACEMENT_MATCHED_FIELD = "in_own_partition"
 
 # Fields that are dropped from the indexed outputs before merging, by lowercase
 # prefix. FID_ fields from overlay tools carry the work file session id in their
@@ -756,6 +757,7 @@ def merge_building_outputs(
     partitioning_gdb: str,
     output_name_prefix: str,
     partition_feature_name: str = dn.road_partitions_fan_out,
+    overlap_type: str = "HAVE_THEIR_CENTER_IN",
 ) -> str:
     """
     What:
@@ -786,6 +788,7 @@ def merge_building_outputs(
 
     try:
         for index, output in sorted(outputs.items()):
+            logger.info(f"Processing output {index}")
             where = f"{PARTITION_INDEX_FIELD} = {index}"
             arcpy.management.MakeFeatureLayer(
                 in_features=partition_feature,
@@ -800,7 +803,7 @@ def merge_building_outputs(
 
             count = _select_by_location(
                 in_layer=output_layer,
-                overlap_type="HAVE_THEIR_CENTER_IN",
+                overlap_type=overlap_type,
                 select_features=partition_layer,
             )
             logger.info(
@@ -832,10 +835,171 @@ def merge_building_outputs(
     return merged
 
 
+def merge_displacement_feature(
+    indexed_outputs_gdb: str,
+    partitioning_gdb: str,
+    output_name_prefix: str,
+    road_feature: str,
+    partition_feature_name: str = dn.road_partitions_fan_out,
+) -> str:
+    """
+    What:
+        Merges the displacement features of all indexed outputs into
+        {output_name_prefix}merged in indexed_outputs_gdb. A feature is kept if
+        it intersects road_feature, whatever its partition. Where features from
+        different partitions intersect, only the one that intersects its own
+        partition is kept.
+
+    How:
+        Each output is reduced to the features intersecting a road, and tagged
+        with its partition index and whether it intersects its own partition.
+        After merging, a feature that does not intersect its own partition is
+        deleted if it intersects a matching feature from another partition.
+        Non-matching features that intersect only other non-matching features
+        are all kept.
+
+    Returns:
+        The path of the merged feature class.
+
+
+    The Result of this functiion has alot of features overlapping,
+    This function is slow,
+    From tests it seems the overlapping features doesnt affect Resolve Building conflicts much,
+    its only meant as a temporary solution until proper skip partitioning is completed
+    """
+    partition_feature = os.path.join(str(partitioning_gdb), partition_feature_name)
+    if not arcpy.Exists(partition_feature):
+        raise FileNotFoundError(f"Partition feature not found: {partition_feature}")
+
+    outputs = _partition_outputs(str(indexed_outputs_gdb), output_name_prefix)
+    merged = os.path.join(str(indexed_outputs_gdb), f"{output_name_prefix}merged")
+    partition_layer = "displacement_partition_layer"
+    output_layer = "displacement_output_layer"
+    unmatched_layer = "displacement_unmatched_layer"
+    matched_layer = "displacement_matched_layer"
+    layers = (partition_layer, output_layer, unmatched_layer, matched_layer)
+    selected: list[str] = []
+
+    try:
+        for index, output in sorted(outputs.items()):
+            where = f"{PARTITION_INDEX_FIELD} = {index}"
+            arcpy.management.MakeFeatureLayer(
+                in_features=partition_feature,
+                out_layer=partition_layer,
+                where_clause=where,
+            )
+            if int(arcpy.management.GetCount(partition_layer).getOutput(0)) == 0:
+                raise ValueError(f"No partition with {where} in {partition_feature}")
+            arcpy.management.MakeFeatureLayer(
+                in_features=output, out_layer=output_layer
+            )
+
+            road_count = _select_by_location(
+                in_layer=output_layer,
+                overlap_type="INTERSECT",
+                select_features=road_feature,
+            )
+            logger.info(f"{road_count} features of {output} intersect a road")
+            if road_count:
+                selected_path = os.path.join(
+                    str(indexed_outputs_gdb),
+                    f"{output_name_prefix}selected_{index}",
+                )
+                arcpy.management.CopyFeatures(
+                    in_features=output_layer, out_feature_class=selected_path
+                )
+                selected.append(selected_path)
+                _tag_displacement_features(
+                    feature=selected_path,
+                    index=index,
+                    partition_layer=partition_layer,
+                )
+            for layer in (partition_layer, output_layer):
+                arcpy.management.Delete(layer)
+
+        if not selected:
+            raise RuntimeError("No displacement features intersect a road")
+        if arcpy.Exists(merged):
+            arcpy.management.Delete(merged)
+        arcpy.management.Merge(inputs=selected, output=merged)
+
+        deleted = 0
+        for index in sorted(outputs):
+            arcpy.management.MakeFeatureLayer(
+                in_features=merged,
+                out_layer=unmatched_layer,
+                where_clause=(
+                    f"{_DISPLACEMENT_MATCHED_FIELD} = 0 AND {SRC_INDEX_FIELD} = {index}"
+                ),
+            )
+            arcpy.management.MakeFeatureLayer(
+                in_features=merged,
+                out_layer=matched_layer,
+                where_clause=(
+                    f"{_DISPLACEMENT_MATCHED_FIELD} = 1 AND {SRC_INDEX_FIELD} <> {index}"
+                ),
+            )
+            count = _select_by_location(
+                in_layer=unmatched_layer,
+                overlap_type="WITHIN",
+                select_features=matched_layer,
+            )
+            if count:
+                arcpy.management.DeleteFeatures(unmatched_layer)
+                deleted += count
+            count2 = _select_by_location(
+                in_layer=unmatched_layer,
+                overlap_type="CONTAINS",
+                select_features=matched_layer,
+            )
+            if count2:
+                arcpy.management.DeleteFeatures(unmatched_layer)
+                deleted += count2
+
+            for layer in (unmatched_layer, matched_layer):
+                arcpy.management.Delete(layer)
+        logger.info(
+            f"Merged {len(selected)} outputs into {merged}; "
+            f"removed {deleted} non-matching duplicates"
+        )
+    finally:
+        for name in [*layers, *selected]:
+            if arcpy.Exists(name):
+                arcpy.management.Delete(name)
+
+    return merged
+
+
+def _tag_displacement_features(feature: str, index: int, partition_layer: str) -> None:
+    """
+    Writes SRC_INDEX_FIELD = index on every feature, and
+    _DISPLACEMENT_MATCHED_FIELD = 1 on those intersecting partition_layer, else 0.
+    """
+    arcpy.management.AddField(feature, SRC_INDEX_FIELD, "LONG")
+    arcpy.management.AddField(feature, _DISPLACEMENT_MATCHED_FIELD, "SHORT")
+    arcpy.management.CalculateField(
+        in_table=feature, field=SRC_INDEX_FIELD, expression=str(index)
+    )
+    arcpy.management.CalculateField(
+        in_table=feature, field=_DISPLACEMENT_MATCHED_FIELD, expression="0"
+    )
+    layer = "displacement_tag_layer"
+    arcpy.management.MakeFeatureLayer(in_features=feature, out_layer=layer)
+    try:
+        if _select_by_location(
+            in_layer=layer, overlap_type="INTERSECT", select_features=partition_layer
+        ):
+            arcpy.management.CalculateField(
+                in_table=layer, field=_DISPLACEMENT_MATCHED_FIELD, expression="1"
+            )
+    finally:
+        arcpy.management.Delete(layer)
+
+
 if __name__ == "__main__":
     environment_setup.main()
 
-    INDEXED_OUTPUTS_GDB = r"C:\temp\n100buildings\final_outputs.gdb"
+    INDEXED_OUTPUTS_GDB = r"C:\temp\n100_roads.gdb"
 
     partitioning_gdb = GIS_FILES_ROOT / dn.raw_data / f"{dn.partitioning.lower()}.gdb"
 
@@ -854,8 +1018,9 @@ if __name__ == "__main__":
         output_name_prefix="final_output_"
     )
     """
-    merge_building_outputs(
+    merge_displacement_feature(
         indexed_outputs_gdb=INDEXED_OUTPUTS_GDB,
         partitioning_gdb=str(partitioning_gdb),
-        output_name_prefix="BygningsPunkt_",
+        output_name_prefix="data_preparation___resolve_road_conflicts_displacement_feature___n100_road_",
+        road_feature=r"C:\temp\n100_roads_fan_in.gdb\fan_in___road_output___n100_road",
     )
