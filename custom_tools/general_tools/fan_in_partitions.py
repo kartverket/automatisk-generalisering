@@ -860,6 +860,12 @@ def merge_displacement_feature(
 
     Returns:
         The path of the merged feature class.
+
+
+    The Result of this functiion has alot of features overlapping,
+    This function is slow,
+    From tests it seems the overlapping features doesnt affect Resolve Building conflicts much,
+    its only meant as a temporary solution until proper skip partitioning is completed
     """
     partition_feature = os.path.join(str(partitioning_gdb), partition_feature_name)
     if not arcpy.Exists(partition_feature):
@@ -935,12 +941,21 @@ def merge_displacement_feature(
             )
             count = _select_by_location(
                 in_layer=unmatched_layer,
-                overlap_type="INTERSECT",
+                overlap_type="WITHIN",
                 select_features=matched_layer,
             )
             if count:
                 arcpy.management.DeleteFeatures(unmatched_layer)
                 deleted += count
+            count2 = _select_by_location(
+                in_layer=unmatched_layer,
+                overlap_type="CONTAINS",
+                select_features=matched_layer,
+            )
+            if count2:
+                arcpy.management.DeleteFeatures(unmatched_layer)
+                deleted += count2
+
             for layer in (unmatched_layer, matched_layer):
                 arcpy.management.Delete(layer)
         logger.info(
