@@ -1,6 +1,4 @@
-"""TEMPLATE / EXAMPLE — a worked pipeline. Target: `src/ag/tuning/scale/n100.py`.
-
-Cartographic constants at N100. Shared across every object at this scale.
+"""Cartographic constants at N100. Shared across every object at this scale.
 
 Plain module-level floats, not a dataclass. There is nothing to validate and nothing
 to pass around: a config module references one by name, and that reference IS the

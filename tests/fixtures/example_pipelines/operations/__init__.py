@@ -1,1 +1,1 @@
-"""TEMPLATE — not shipped. Target package: `src/ag/operations/`."""
+"""The worked examples' operations, one package per object."""

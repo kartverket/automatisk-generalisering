@@ -1,8 +1,4 @@
-"""TEMPLATE / EXAMPLE — a worked pipeline. Target: `src/ag/pipelines/building/n100_stages.py`.
-
-The stage declarations for (N100, building).
-
-In reality this is `pipelines/building/n100/stages.py`.
+"""The stage declarations for (N100, building).
 
 THE THREE VOCABULARIES MEET HERE AND NOWHERE ELSE:
 
@@ -20,23 +16,27 @@ puts everything in one file and the declarations are identical.
 
 from __future__ import annotations
 
+from ag.core.handles import Handles, handle
+from ag.core.pipeline import Pipeline, Publish, Stage, StageInput, StageOutput
 from ag.core.types import DataType, InputRole, ObjectName, Scale
-from example_pipelines.pipelines.building.n100_objects import DISPLACED, SELECTED
-from example_pipelines.operations.building.tuning import n100 as tuning
-from example_pipelines.operations.building import (
+from tests.fixtures.example_pipelines.operations.building import (
     build_displacement_feature,
     data_selection,
+    explode_buildings,
     propagate_displacement,
     simplify_polygons,
 )
-from ag.core.operations import Handles, handle
-from ag.core.pipeline import Pipeline, Publish, Stage, StageInput, StageOutput
-from example_pipelines.products import (
+from tests.fixtures.example_pipelines.operations.building.tuning import n100 as tuning
+from tests.fixtures.example_pipelines.pipelines.building.n100_objects import (
+    DISPLACED,
+    SELECTED,
+)
+from tests.fixtures.example_pipelines.products import (
     N50_BUILDING_POLYGONS,
     N100_BUILDING_POLYGONS,
     N100_ROAD,
 )
-from example_pipelines.sources import MUNICIPALITY_CODES, NVDB_ROADS
+from tests.fixtures.example_pipelines.sources import MUNICIPALITY_CODES, NVDB_ROADS
 
 # ---------------------------------------------------------------------------
 # Workspace handles. One class per stage.
@@ -51,6 +51,7 @@ class Selection(Handles):
     raw_buildings = handle()
     municipality_codes = handle(DataType.TABLE)
     selected = handle()
+    single_part = handle()
 
 
 class Displacement(Handles):
@@ -85,16 +86,25 @@ SELECTION = Stage(
             role=InputRole.CONTEXT,
         ),
     ),
-    outputs=(StageOutput(obj=SELECTED, handle=Selection.selected),),
+    outputs=(StageOutput(obj=SELECTED, handle=Selection.single_part),),
     operations=(
         data_selection(
             source=Selection.raw_buildings,
             codes=Selection.municipality_codes,
             output=Selection.selected,
         ),
+        explode_buildings(
+            selected=Selection.selected,
+            output=Selection.single_part,
+        ),
     ),
 )
-"""Alone in its own stage because it re-partitions.
+"""Two operations over the three methods the port declares, so this stage runs to
+completion on both adapters through the stage entry: the tests run it on the
+in-memory adapter in CI and on ArcPy in the project image. `selected` is written by
+the first and read by the second, and leaves the pod only as `single_part`.
+
+Alone in its own stage because it re-partitions.
 
 Selection changes the data enough that the extents differ afterwards, so whatever
 partitioning suited the raw N50 product does not suit what comes next.
@@ -106,8 +116,8 @@ implicit: a zero radius is a claim about the logic, not an oversight.
 MUNICIPALITY_CODES is CONTEXT and non-spatial, so fan-out replicates it whole to
 every pod and writes it ONCE at a shared key rather than K times.
 
-data_selection takes NO CONFIG. It has nothing tunable, so it declares nothing, and
-its OperationCall.parameters is empty.
+Neither operation takes a config. Nothing in them is tunable, so they declare nothing,
+and their OperationCall.parameters are empty.
 """
 
 
@@ -134,9 +144,7 @@ DISPLACEMENT = Stage(
             role=InputRole.CONTEXT,
         ),
     ),
-    outputs=(
-        StageOutput(obj=DISPLACED, handle=Displacement.displaced),
-    ),
+    outputs=(StageOutput(obj=DISPLACED, handle=Displacement.displaced),),
     operations=(
         simplify_polygons(
             input=Displacement.buildings,
@@ -164,9 +172,9 @@ pipeline's conflict_resolution stage and road_n100 runs first. Nothing declares 
 ordering. Within a run it pins to that stage's output; outside one, to the archived
 version at the location declared in products.py.
 
-Its gs:// location is consistent only BECAUSE road's Publish carries an explicit
-reclassification - the product computes PREM_ONLY, since restricted NVDB data reaches
-the stage that makes it.
+Its location among the open products is consistent only BECAUSE road's Publish
+carries an explicit reclassification: the product computes PREM_ONLY, since restricted
+NVDB data reaches the stage that makes it.
 
 WHAT NEVER LEAVES THE POD: `simplified`. Written by an operation, read by another,
 named by no StageOutput, so it has no identity, no location, and nothing uploads it.
@@ -207,19 +215,17 @@ BUILDING_N100 = Pipeline(
 )
 """The development artifact. Dissolves at flatten().
 
-PLACEMENT: NVDB_ROADS is on s3://, so this whole pipeline runs on-prem - decided
-once, here, never mid-pipeline. Its other external inputs are on GCS, which an
-on-prem pod reads over outbound HTTPS. That is the ordinary case, not an edge case.
-
 LEGALITY: DISPLACED comes out PREM_ONLY. Not because of its `origin` - that is
 N50_BUILDING_POLYGONS, which is CLOUD_OK - but because NVDB_ROADS reached the stage
 that produced it. Displaced building footprints partially encode the road centrelines
 they were pushed away from, so the conservative default is correct here.
 
-Which makes N100_BUILDING_POLYGONS' gs:// location in products.py an INCONSISTENCY
-this example deliberately leaves standing, for check_publications to catch: there is
-no `reclassify_to` on this Publish, so a PREM_ONLY product is bound for cloud
-storage. The fix is a human decision - either a reviewed reclassification here, or an
-s3:// location on the identity - and the point of the check is that it fires before
-any pod is created rather than at the end of a three-hour run.
+Which makes N100_BUILDING_POLYGONS' location in products.py, among the open products,
+an INCONSISTENCY this example deliberately leaves standing: there is no `reclassify_to`
+on this Publish, so a PREM_ONLY product is bound for a place its classification does
+not permit. check_publications will catch it once a location carries a storage
+classification, which none does yet. The fix is a human decision, a reviewed
+reclassification here or a restricted location on the identity, and the point of the
+check is that it fires before any pod is created rather than at the end of a
+three-hour run.
 """

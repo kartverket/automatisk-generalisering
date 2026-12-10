@@ -2,11 +2,12 @@
 
 What: every call of `typing.cast` in the package, found over the syntax tree under any
 spelling the import allows (`cast(...)`, `typing.cast(...)`, an aliased module or an
-aliased name), counted per module and pinned to the facade's one.
+aliased name), counted per module and pinned.
 
 Why: a cast asserts something no one checked. The one in the facade is where a wrapped
 port is handed out as the port type, and the composition root needs none of its own
-(ADR-0017 RS-R4 is the alternative it replaces). Keeping the count in a test makes a
+(ADR-0017 RS-R4 is the alternative it replaces); the recording spy's four are the price
+of answering every method through `__getattr__`. Keeping the count in a test makes a
 second cast a deliberate edit here, with the reason beside it. Counted by syntax, so a
 docstring that mentions a cast does not count and an alias cannot hide one.
 """
@@ -19,8 +20,14 @@ from pathlib import Path
 import ag
 
 PACKAGE = Path(ag.__file__).resolve().parent
-PINNED: dict[str, int] = {"lineage/facade.py": 1}
-"""Module to its number of `typing.cast` call sites, with the reason in a review."""
+PINNED: dict[str, int] = {
+    "lineage/facade.py": 1,
+    "adapters/fakes/recording.py": 4,
+}
+"""Module to its number of `typing.cast` call sites, with the reason in a review. The
+recording spy's four: its ports answer any method through `__getattr__`, which pyright
+cannot read as satisfying a Protocol, so each port is cast once where the toolbox is
+built."""
 
 
 def _cast_names(tree: ast.Module) -> tuple[set[str], set[str]]:

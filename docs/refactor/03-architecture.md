@@ -630,7 +630,7 @@ src/ag/
 │   ├── _shared/                 engine-free code more than one adapter needs
 │   ├── arcpy/                   session.py, _base.py, support/, and one package per port,
 │   │                            one module per method group
-│   ├── fakes/                   recording.py (the spy); memory/ in the same shape as arcpy/
+│   ├── fakes/                   recording.py (the recording spy); memory/ in the same shape as arcpy/
 │   ├── networkx/  storage/  cluster/
 ├── lineage/                 identity above the ports; imported by runtime/ only
 ├── staging/                 pod-local paths and transfer; imported by runtime/ only

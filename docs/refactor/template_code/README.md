@@ -24,11 +24,12 @@ imports it.
 
 It exists for two reasons:
 
-1. **It runs.** `tools/run_example.py` flattens two worked pipelines and prints the
+1. **It ran.** `tools/run_example.py` flattened two worked pipelines and printed the
    dependency graph, the topological order, per-stage internal-vs-exported handles,
    lineage against legality, the publication table, and placement — none of which is
-   declared anywhere. If the derivation rules in 02-runtime are wrong, this is where it
-   shows.
+   declared anywhere. The worked pipelines are now `tests/fixtures/example_pipelines/`,
+   the run is the repository's `tools/run_example.py`, and the recording toolbox is
+   `src/ag/adapters/fakes/recording.py`; the copies left here are reference only.
 2. **It stops the documents drifting.** They already did once: an audit found the
    validation list wrong in five places, three code examples that would not run, a
    legality error, and an ADR numbering conflict. Co-locating the code with the docs
@@ -39,7 +40,6 @@ It exists for two reasons:
 
 ```
 cd docs/refactor/template_code
-python3 tools/run_example.py            # the derivation, then every stage executed
 python3 tools/dump_tuning.py n100 road  # resolved configs for one (scale, object)
 pytest tests/                           # declaration tests; the arcpy one skips
 lint-imports                            # the layer contracts in .importlinter
@@ -70,12 +70,12 @@ be diffed against the document rather than trusted.
 | `ag/staging/` | same | `workspace.py` (format), `scratch.py` (pod paths), `transfer.py` |
 | `ag/runtime/` | same | `stage_entry.py` — the pod dispatch loop and output sweep |
 | `ag/orchestrator/` | same | `execute.py` |
-| `tools/`, `tests/` | repo root | dev scripts; declaration tests |
+| `tools/`, `tests/` | repo root | dev scripts; declaration tests. `run_example.py` and `test_road_operations.py` have been lifted: the repository's `tools/run_example.py` and `tests/unit/fixtures/test_road_operations.py` |
 
 **`ports/` is now written** — six `Protocol`s, the `Geometry` value type and the
 `Toolbox`, with every method traceable to a call site in `ag/operations/`. `adapters/` is
-partial: the pure half of the arcpy predicate compiler, and a recording Toolbox used to
-execute both pipelines with no engine. Still directories with only a docstring:
+partial: the pure half of the arcpy predicate compiler, and a recording Toolbox, since lifted
+to `src/ag/adapters/fakes/recording.py`. Still directories with only a docstring:
 `helpers/` (empty by the promotion rule — no second caller from a different object) and
 `observability/`. Each `__init__.py` names what belongs there and links the ADRs that
 already settled it.
@@ -103,13 +103,13 @@ back into them rather than left here:
 | claim | check |
 |---|---|
 | every declaration type-checks | `pyright` — 0 errors |
-| the derivation rules produce the documented graph | `tools/run_example.py` |
-| declarations need no data and no arcpy (02-runtime §2.6) | import with `arcpy` blocked |
+| the derivation rules produce the documented graph | the repository's `tools/run_example.py`, over the fixtures |
+| declarations need no data and no arcpy (02-runtime §2.6) | `tests/static/test_fixtures_import_without_engine.py`, over the fixtures |
 | the layering in 03-architecture §4.1 holds | `.importlinter` |
-| a misspelled parameter fails at import, not in a pod | `tests/unit/test_road_operations.py` |
+| a misspelled parameter fails at import, not in a pod | `tests/unit/fixtures/test_road_operations.py` in the repository |
 | a string annotation still classifies as injected | `tests/unit/test_operation_classification.py` |
 | the De Morgan rewrite ADR-0019 PC-2 depends on | `tests/unit/test_predicates.py` |
-| every operation runs to completion against the ports | `tools/run_example.py`, last section |
+| every operation runs to completion against the ports | the repository's `tools/run_example.py`, last section, which also lists the methods no port declares yet |
 | tuning resolves by reading, not computing (ADR-0020 OP-4) | `tools/dump_tuning.py` |
 
 ## Conventions

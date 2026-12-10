@@ -1,29 +1,32 @@
-"""TEMPLATE / EXAMPLE — a worked pipeline. Target: `src/ag/operations/building/`.
+"""Building generalization operations and their config types.
 
-Building generalization operations and their config types.
+What: `data_selection` and `explode_buildings`, the two operations of the selection
+stage, which run end to end on both adapters; `simplify_polygons`,
+`build_displacement_feature` and `propagate_displacement`, the displacement stage's,
+which call methods the port does not declare yet and run against the recording spy only.
 
-In reality this is `generalization/building/operations.py`, and it is SCALE-AGNOSTIC:
-written once, reused by every scale that wants it.
-
-Note what does NOT appear anywhere in this file: ExternalSource, ProductIdentity,
-Derived, location, scale, role, context radius, run id, partition index. An operation
-deals in ScratchHandles, one config, the ports the runtime injects, and a
-ScratchScope. That is the whole vocabulary - and the Toolbox adds capability to it,
-never context: an operation can call `tb.geometry.buffer` and can still learn nothing
-about where it is running.
-
-CI EVALUATES THESE DECLARATIONS TO BUILD THE GRAPH, so calling a decorated operation
-must be safe with no data and no arcpy - guarded by a test that blocks both in a
-subprocess. @operation satisfies that: the wrapper builds an OperationCall and never
-touches the body.
+How: an operation deals in handles, one config, the toolbox and a scratch scope, and
+nothing else: no source, product, location, scale, role, radius, run id or partition
+index appears here, and the toolbox adds capability, never context. Calling a decorated
+operation builds its declaration and never runs the body, so the pipeline modules import
+with no data and no engine. ADR-0020 OP-3.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ag.core.operations import INJECTED, In, Out, ScratchScope, operation
-from ag.ports import NOT_INJECTED, Attr, DissolveOption, Toolbox
+from ag.core.handles import INJECTED, In, Out, ScratchScope
+from ag.core.operations import operation
+from ag.ports import NOT_INJECTED, Attr, Toolbox
+from tests.fixtures.example_pipelines.operations.pending_values import DissolveOption
+
+BUILDING_TYPE = "byggtyp_nbr"
+"""The building-type field of the source polygons: a column in data the project does not
+own, so a value and not an identifier."""
+
+CODE = "code"
+"""The code column of the municipality codes table."""
 
 
 @dataclass(frozen=True)
@@ -44,24 +47,26 @@ class DisplacementFeatureConfig:
 def data_selection(
     *, source: In, codes: In, output: Out, tb: Toolbox = NOT_INJECTED
 ) -> None:
-    """Copy and subselect external input.
+    """Keeps the buildings whose type is listed in the codes table.
 
-    THREE HANDLES AND A TOOLBOX - no config, no scratch. This still runs on a laptop
-    against a directory of gdbs with no credentials, no cluster and no mocking; what
-    changed is that the toolbox is now one of the things handed in rather than an
-    `import arcpy` at the top of the module. A test constructs a fake and passes it,
-    which is strictly easier than monkeypatching a global. See
-    tests/unit/test_road_operations.py.
-
-    `codes` is a NON-SPATIAL LOOKUP TABLE, replicated whole to every pod rather than
-    partitioned. It is the case that earns `TableOps` its separation from
-    `GeometryOps`.
+    How: the codes are read first, since a small lookup table is replicated whole to
+    every pod, and the selection is `Attr.in_` over them; a subquery against the table
+    would be a predicate no adapter compiles. Three handles and a toolbox, no config and
+    no scratch: nothing here is tunable and nothing is kept between the two calls.
     """
+    wanted = [
+        row.attributes[CODE] for row in tb.table.read_rows(input=codes, fields=(CODE,))
+    ]
     tb.geometry.select(
-        input=source,
-        where=Attr("byggtyp_nbr in (select code from codes)"),
-        output=output,
+        input=source, where=Attr.in_(BUILDING_TYPE, wanted), output=output
     )
+
+
+@operation
+def explode_buildings(*, selected: In, output: Out, tb: Toolbox = NOT_INJECTED) -> None:
+    """One footprint per part: a multipart building becomes one row per part, which is
+    what displacement later moves one at a time."""
+    tb.geometry.explode_multipart(input=selected, output=output)
 
 
 @operation
@@ -73,15 +78,14 @@ def simplify_polygons(
     tb: Toolbox = NOT_INJECTED,
     scratch: ScratchScope = INJECTED,
 ) -> None:
-    """ONE `simplify` FOR LINES AND POLYGONS ALIKE. arcpy has SimplifyLine and
-    SimplifyPolygon; the geometry kind is a property of the input, not a choice the
-    caller makes, so the port has one method and the adapter reads the kind. Compare
-    `simplify_road_geometry`, which is the same two calls over lines."""
+    """One `simplify` for lines and polygons alike: the geometry kind is a property of the
+    input, not a choice the caller makes, so the port has one method and the adapter reads
+    the kind."""
     densified = scratch("densified")
-    tb.geometry.densify(
+    tb.geometry.densify(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
         input=input, output=densified, max_deviation_m=config.tolerance_m / 10.0
     )
-    tb.cartographic.simplify(
+    tb.cartographic.simplify(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
         input=densified, output=output, tolerance_m=config.tolerance_m
     )
 
@@ -96,12 +100,12 @@ def build_displacement_feature(
     tb: Toolbox = NOT_INJECTED,
     scratch: ScratchScope = INJECTED,
 ) -> None:
-    """The operation that makes a genuinely NEW object out of road data."""
+    """The feature buildings are displaced from, built from road data alone."""
     buffered = scratch("buffered")
     merged = scratch("merged")
-    tb.geometry.buffer(input=roads, output=buffered, distance_m=config.buffer_m)
-    tb.geometry.merge(inputs=(buffered, generalized_roads), output=merged)
-    tb.geometry.dissolve(input=merged, output=output, option=DissolveOption.SINGLE_PART)
+    tb.geometry.buffer(input=roads, output=buffered, distance_m=config.buffer_m)  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
+    tb.geometry.merge(inputs=(buffered, generalized_roads), output=merged)  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
+    tb.geometry.dissolve(input=merged, output=output, option=DissolveOption.SINGLE_PART)  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
 
 
 @operation
@@ -113,20 +117,15 @@ def propagate_displacement(
     tb: Toolbox = NOT_INJECTED,
     scratch: ScratchScope = INJECTED,
 ) -> None:
-    """Note this operation has no idea it is running on a partition, and no idea how
-    much halo was included around it.
+    """Moves the buildings away from the displacement feature.
 
-    That ignorance is load-bearing. An operation that knew its context radius could
-    behave differently near a partition edge - and a feature appearing as center-in
-    for one partition and as a halo row for another must be displaced IDENTICALLY
-    in both, or fan-in stitches together geometry that disagrees with itself.
-
-    THE TOOLBOX DOES NOT WEAKEN THAT. It carries capability and no context: there is
-    nothing on `tb` that could tell this function which partition it is in, and the
-    adapter behind `tb.cartographic` is the same object in every pod of the stage.
+    Why: the operation does not know it runs on a partition or how much halo surrounds
+    it, and nothing on the toolbox could tell it. A feature that is centre-in for one
+    partition and halo for another must be displaced identically in both, or fan-in
+    stitches geometry that disagrees with itself.
     """
     prepared = scratch("prepared")
-    tb.geometry.copy(input=input, output=prepared)
-    tb.cartographic.propagate_displacement(
+    tb.geometry.copy(input=input, output=prepared)  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
+    tb.cartographic.propagate_displacement(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
         input=prepared, displacement=displacement, output=output
     )

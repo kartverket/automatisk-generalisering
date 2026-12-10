@@ -1,5 +1,6 @@
 """The stage function on the fake: one materialisation pass, one scope per call, the
-output sweep, the input check, the suppliers, the dump and the root's lifetime.
+output sweep, the input check, the suppliers, the two halves of the run, the dump and the
+root's lifetime.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ import ag
 from ag.adapters.fakes.memory.store import MemoryStore
 from ag.adapters.storage.filesystem import FilesystemArchiveClient
 from ag.core.errors import InjectionError
-from ag.core.handles import In, Out, ScratchHandle
+from ag.core.handles import In, Out, ScratchHandle, handle
 from ag.core.injection import Injected
 from ag.core.locations import StorageRoots, scratch_dump_location
 from ag.core.operations import operation
@@ -35,6 +36,7 @@ from ag.runtime.env import Settings
 from ag.runtime.errors import OutputMissing, StageInputMissing, StageRunError
 from ag.runtime.local import memory_ports
 from ag.runtime.stage_entry import SUPPLIERS, run_operations, run_stage
+from ag.staging.errors import WorkspaceError
 from ag.staging.workspace import MANIFEST_FILE_NAME
 from tests.support.cases import multilines
 from tests.unit.runtime import example_stage as example
@@ -109,6 +111,53 @@ def test_an_operation_that_skips_an_output_fails_the_sweep(tmp_path: Path) -> No
     assert identity in str(info.value)
     assert "single='once'" in str(info.value)
     assert info.value.context.operation == identity
+
+
+def test_prepare_then_run_prepared_is_the_whole_run(tmp_path: Path) -> None:
+    store = MemoryStore()
+    tb = toolbox_over(store)
+    manager = stage_entry.scratch_manager(
+        example.STAGE, root=str(tmp_path), table=tb.table
+    )
+
+    stage_entry.prepare(example.STAGE, manager)
+    assert store.is_workspace(manager.stage_workspace())
+    seed_input(example.STAGE, root=str(tmp_path), store=store, table=tb.table)
+    stage_entry.run_prepared(example.STAGE, manager, tb)
+
+    assert store.present(os.fspath(manager.handle(example.Handles.twice)))
+
+
+class Colliding:
+    """Two handle names the engine treats as one."""
+
+    once = handle()
+    Once = handle()
+
+
+COLLIDING = Stage(
+    name="colliding_names",
+    scale=Scale.N100,
+    object_name=ObjectName.ROAD,
+    handles=Colliding,
+    inputs=(),
+    outputs=(StageOutput(obj=example.SINGLE_PART, handle=Colliding.once),),
+    operations=(example.forget(roads=Colliding.Once, single=Colliding.once),),
+    context_radius_m=0.0,
+)
+
+
+def test_prepare_refuses_colliding_names_before_creating_a_workspace(
+    tmp_path: Path,
+) -> None:
+    store = MemoryStore()
+    tb = toolbox_over(store)
+    manager = stage_entry.scratch_manager(COLLIDING, root=str(tmp_path), table=tb.table)
+
+    with pytest.raises(WorkspaceError, match="without regard to case"):
+        stage_entry.prepare(COLLIDING, manager)
+
+    assert not store.is_workspace(manager.stage_workspace())
 
 
 class KindStub:

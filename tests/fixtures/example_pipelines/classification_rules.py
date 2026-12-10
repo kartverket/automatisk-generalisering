@@ -1,14 +1,12 @@
-"""TEMPLATE — not shipped. Target module: `src/ag/classification_rules.py`.
-
-The whole classification policy, in one file, so a security reviewer can read it
-without reading any pipeline.
+"""The classification policy of the worked examples, in one module, so a reviewer
+reads it without reading a pipeline.
 
 MOST SPECIFIC FIRST. A rule keys on VALUES, a scale and a dataset name, deliberately:
 it is written against a policy document rather than against this codebase's symbols,
 and it must be able to name a dataset that has no declaration here yet.
 
-An over-broad rule costs invisibly. Nothing errors; work simply runs on-prem forever
-and outputs inherit restrictions they never needed. Fail-closed is the right default,
+An over-broad rule costs invisibly. Nothing errors; outputs simply inherit restrictions
+they never needed and may be stored in fewer places than they could. Fail-closed is the right default,
 but check each rule against what is genuinely restricted rather than adopting it as a
 conservative guess.
 """
@@ -26,5 +24,5 @@ RULES: tuple[ClassificationRule, ...] = (
     ClassificationRule(scale=None, dataset=None, gives=Classification.CLOUD_OK),
 )
 """The catch-all last is what stops everything failing closed. Without it an unlisted
-dataset is PREM_ONLY — the correct default, but it would make every example print
+dataset is PREM_ONLY, the correct default, but it would make every example print
 nothing but prem_only."""

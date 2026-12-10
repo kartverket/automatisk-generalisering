@@ -1,8 +1,6 @@
-"""TEMPLATE — not shipped. Target module: `src/ag/products.py`.
+"""Every published identity of the worked examples. One declaration each, nowhere else.
 
-Every published identity in the project. One declaration each, nowhere else.
-
-A LEAF MODULE, same contract as sources.py: core_types and data_objects only.
+A leaf module, under the same rule as `sources.py`: it imports `ag.core` only.
 
 WHAT THIS CLOSES
 
@@ -36,8 +34,8 @@ consuming pipeline changes either way.
 
 from __future__ import annotations
 
-from ag.core.types import DataType, Scale
 from ag.core.data_objects import ProductIdentity
+from ag.core.types import DataType, Scale
 
 # ---------------------------------------------------------------------------
 # Road
@@ -46,7 +44,7 @@ from ag.core.data_objects import ProductIdentity
 N50_ROAD = ProductIdentity(
     scale=Scale.N50,
     dataset="Road",
-    location="gs://kv-products/n50/road.gdb",
+    location="s3://kv-products/n50/road.gdb",
 )
 """The ladder input to road_n100.
 
@@ -58,14 +56,15 @@ rule would not, because there would still be exactly one producer.
 N100_ROAD = ProductIdentity(
     scale=Scale.N100,
     dataset="Road",
-    location="gs://kv-products/n100/road.gdb",
+    location="s3://kv-products/n100/road.gdb",
 )
 """road_n100's headline product, and building_n100's displacement input.
 
-The gs:// location is legitimate only BECAUSE road_n100's Publish reclassifies to
-CLOUD_OK - everything its conflict resolution stage produces computes to PREM_ONLY,
-since NVDB_ROADS reached the network stage. check_publications is what enforces the
-consistency; see the Publish in example_road_n100.
+Storing it among the open products is legitimate only BECAUSE road_n100's Publish
+reclassifies to CLOUD_OK: everything its conflict resolution stage produces computes to
+PREM_ONLY, since NVDB_ROADS reached the network stage. check_publications is what will
+enforce the consistency once a location carries a storage classification; see the
+Publish in pipelines/road/n100.py.
 """
 
 N100_ROAD_JUNCTION_POINTS = ProductIdentity(
@@ -73,8 +72,8 @@ N100_ROAD_JUNCTION_POINTS = ProductIdentity(
     dataset="RoadJunctionPoints",
     location="s3://kv-products-prem/n100/road_junction_points.gdb",
 )
-"""Published from a NON-FINAL stage, and NOT reclassified, so it goes to on-prem
-storage. Point positions at interchanges sit far closer to the source geometry than
+"""Published from a NON-FINAL stage, and NOT reclassified, so it goes where the
+restricted products go. Point positions at interchanges sit far closer to the source geometry than
 a smoothed centreline does."""
 
 N100_ROAD_SNAP_DISPLACEMENT = ProductIdentity(
@@ -83,7 +82,7 @@ N100_ROAD_SNAP_DISPLACEMENT = ProductIdentity(
     location="s3://kv-products-prem/n100/road_snap_displacement.gdb",
     data_type=DataType.TABLE,
 )
-"""The QA table, on-prem and not reclassifiable. It is the difference between the
+"""The QA table, restricted and not reclassifiable. It is the difference between the
 published geometry and the restricted source; publishing it beside a declassified
 N100_ROAD would hand back exactly what declassifying N100_ROAD asserted was gone."""
 
@@ -95,7 +94,7 @@ N100_ROAD would hand back exactly what declassifying N100_ROAD asserted was gone
 N100_RAILWAY = ProductIdentity(
     scale=Scale.N100,
     dataset="Railway",
-    location="gs://kv-products/n100/railway.gdb",
+    location="s3://kv-products/n100/railway.gdb",
 )
 
 
@@ -106,11 +105,11 @@ N100_RAILWAY = ProductIdentity(
 N50_BUILDING_POLYGONS = ProductIdentity(
     scale=Scale.N50,
     dataset="BuildingPolygons",
-    location="gs://kv-products/n50/building_polygons.gdb",
+    location="s3://kv-products/n50/building_polygons.gdb",
 )
 
 N100_BUILDING_POLYGONS = ProductIdentity(
     scale=Scale.N100,
     dataset="BuildingPolygons",
-    location="gs://kv-products/n100/building_polygons.gdb",
+    location="s3://kv-products/n100/building_polygons.gdb",
 )

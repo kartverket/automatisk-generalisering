@@ -2,11 +2,13 @@
 
 What: `Adapter`, what a conformance case needs from an adapter beyond its port classes:
 a handle in the adapter's workspace, a case seeded with the native indices it got, a
-non-dense seeding, a dataset's native indices read back, whether a workspace is at a
-path as the adapter's own side sees it, and the tool name the adapter's `create_workspace`
-reports when the engine refuses, so no case spells one. `adapter` yields the
-in-memory adapter always and the ArcPy adapter under the `arcpy` marker, each with a
-fresh store or a fresh file geodatabase per test.
+non-dense seeding, a case seeded at a handle the scratch manager materialised, a
+dataset's native indices read back, whether a workspace is at a path as the adapter's own
+side sees it, the tool name the adapter's `create_workspace` reports when the engine
+refuses, so no case spells one, and the adapter's `PortSet`, composed the way the runtime
+composes it, for the stage test. `adapter` yields the in-memory adapter always and the
+ArcPy adapter under the `arcpy` marker, each with a fresh store or a fresh file
+geodatabase per test.
 
 How: the ArcPy builders are imported inside the fixture body, never at module level,
 since collection imports this module where there is no ArcPy. Native indices are read
@@ -20,6 +22,7 @@ what the case needs to tell a pre-call index from a position or a renumbering.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,6 +40,8 @@ from ag.core.types import DataType
 from ag.ports.capabilities import AdapterCapabilities
 from ag.ports.geometry_ops import GeometryOps
 from ag.ports.table_ops import TableOps
+from ag.runtime.compose import PortSet
+from ag.runtime.local import memory_ports
 from tests.support import memory
 from tests.support.cases import DatasetCase, Seeded
 
@@ -53,10 +58,19 @@ class Adapter(Protocol):
     def handle(
         self, name: str, data_type: DataType = DataType.FEATURE_CLASS
     ) -> ScratchHandle: ...
+    @property
+    def ports(self) -> PortSet:
+        """The adapter's ports as the runtime composes them, for a toolbox."""
+        ...
+
     def seed(self, case: DatasetCase) -> Seeded: ...
     def seed_non_dense(self, case: DatasetCase, *, drop: Collection[int]) -> Seeded:
         """`case` without the rows at the 1-based positions in `drop`, seeded so that
         the remaining rows' native indices are not their positions."""
+        ...
+
+    def seed_at(self, handle: ScratchHandle, case: DatasetCase) -> None:
+        """`case` written at a materialised handle's path, outside the port."""
         ...
 
     def indices(self, handle: ScratchHandle) -> tuple[int, ...]: ...
@@ -86,6 +100,10 @@ class _Memory:
     def capabilities(self) -> AdapterCapabilities:
         return memory_capabilities(store=self.store)
 
+    @property
+    def ports(self) -> PortSet:
+        return memory_ports(self.store)
+
     def handle(
         self, name: str, data_type: DataType = DataType.FEATURE_CLASS
     ) -> ScratchHandle:
@@ -102,6 +120,9 @@ class _Memory:
             if position not in drop
         )
         return memory.seed(self.store, DatasetCase(case.name, case.schema, kept))
+
+    def seed_at(self, handle: ScratchHandle, case: DatasetCase) -> None:
+        self.store.write(handle, schema=case.schema, rows=case.rows)
 
     def indices(self, handle: ScratchHandle) -> tuple[int, ...]:
         return tuple(self.store.read(handle).rows)
@@ -121,6 +142,7 @@ def _arcpy(directory: Path) -> Adapter:
     from ag.adapters.arcpy.session import ArcpySession
     from ag.adapters.arcpy.table_ops import ArcpyTableOps
     from ag.adapters.arcpy.table_ops.catalog import FILE_GDB_TOOL
+    from ag.runtime.compose import ports_on
     from tests.support import gdb_cases
     from tests.support.arcpy import gdb
     from tests.support.arcpy.session import shared_session
@@ -142,6 +164,10 @@ def _arcpy(directory: Path) -> Adapter:
         def capabilities(self) -> AdapterCapabilities:
             return arcpy_capabilities(session=self.session)
 
+        @property
+        def ports(self) -> PortSet:
+            return ports_on(self.session)
+
         def handle(
             self, name: str, data_type: DataType = DataType.FEATURE_CLASS
         ) -> ScratchHandle:
@@ -158,6 +184,16 @@ def _arcpy(directory: Path) -> Adapter:
             gdb.delete_rows(self.session, path=str(seeded.handle.path), indices=dropped)
             kept = tuple(index for index in seeded.indices if index not in dropped)
             return Seeded(handle=seeded.handle, indices=kept)
+
+        def seed_at(self, handle: ScratchHandle, case: DatasetCase) -> None:
+            path = os.fspath(handle)
+            gdb.seed(
+                self.session,
+                workspace=os.path.dirname(path),
+                name=os.path.basename(path),
+                schema=case.schema,
+                cells=gdb_cases.cells_of(case.schema, case.rows),
+            )
 
         def indices(self, handle: ScratchHandle) -> tuple[int, ...]:
             return gdb.indices(self.session, path=str(handle.path))

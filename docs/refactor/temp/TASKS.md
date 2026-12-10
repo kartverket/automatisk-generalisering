@@ -109,7 +109,7 @@ work but have different lifetimes and different modules.
 | 3 | T1.1 | Shadow centroid selection and comparison | not started |
 | 4 | T1.3 | Synthetic transform suite | not started |
 | 5 | T1.4 | **GATE** — national-scale shadow run | not started |
-| 6 | T2.1 | Structured `Attr` `[INDEPENDENT]` | port half **done** (slice 1a); adapter compile 1b, call-site fixes 1c |
+| 6 | T2.1 | Structured `Attr` `[INDEPENDENT]` | port half **done** (slice 1a); adapter compile **done** (slice 1b); predicate call sites **done** (slice 1c); open on one `calculate_field` expression |
 | 7 | T2.7 | `Row` slots and value-type docstrings `[INDEPENDENT]` | **done** (slice 1a) |
 | 8 | T2.5 | Linear referencing on `Geometry` `[INDEPENDENT]` | not started |
 | 9 | T2.6 | Raster `sample_at` `[INDEPENDENT]` | not started |
@@ -157,10 +157,12 @@ work but have different lifetimes and different modules.
 | 44 | T7.6 | Legacy lint baseline: undefined names `[INDEPENDENT]` | not started |
 | 45 | T7.7 | Legacy lint baseline: the remaining entries, per directory `[INDEPENDENT]` | not started |
 | 46 | T7.8 | `02-runtime` and `03-architecture` without placement or the cloud | not started; before slice 1c merges |
-| 47 | T2.14 | `open_session` contains the engine's import | **done** (slice 1c); the image probe prepared, its result pending the architect's run |
+| 47 | T2.14 | `open_session` contains the engine's import | **done** (slice 1c); the image probe passed 2026-12-10 |
 | 48 | T7.9 | Name-length report `[INDEPENDENT]` | not started; under `tools/`, explicit request needed |
 | 49 | T2.15 | Stage inputs into the stage workspace | not started; with the `copy` port method |
 | 50 | T3.9 | Exit codes for `podFailurePolicy` | not started; with the Kubernetes dispatch adapter (slice 5) |
+| 51 | T7.10 | Declarations import with the filesystem denied | not started |
+| 52 | T5.6 | Destinations: the storage classification of a location, and `check_publications` | not started |
 | — | B2 | Q-C investigation `[INDEPENDENT]` | not started |
 
 ---
@@ -791,8 +793,15 @@ attribute leaves to a WHERE clause with identifier quoting through the engine's 
 spatial leaf is not compiled yet. Confirmed on the engine 2026-11-05
 (`ghcr.io/kartverket/arcpy-linux:12.1`): `LIKE` is case-sensitive with `%` and `_` as its
 wildcards, the date literal and the identifier quoting hold, in a file geodatabase and in the
-memory workspace (W7, W8, W10 in the conformance evidence). Remaining: the three call-site
-rewrites in the example fixtures (slice 1c).
+memory workspace (W7, W8, W10 in the conformance evidence). The predicate call sites in the
+example fixtures landed in slice 1c, 2026-12-09: every positional `Attr(...)` became a
+structured leaf, since `Attr` has only static constructors, and the two subqueries against a
+`ScratchHandle` became `read_rows` over the referenced table followed by `Attr.in_`
+(`operations/road/__init__.py` `thin_road_network`, `operations/building/__init__.py`
+`data_selection`); no `Attr.raw` was used. **Still open:** the `case when ... in (select ...)`
+expression `finalize_road_attributes` passes to `calculate_field`. It is not a predicate, and no
+decision names the expression language (`findings/implementation_plan.md` §7.6), so it waits for
+`calculate_field`'s declaration; this task closes with it.
 *(merged: the A17.4 and A17.7 call-site fixes)*
 
 **what done means**
@@ -801,16 +810,18 @@ rewrites in the example fixtures (slice 1c).
   through the arcpy adapter with correct identifier quoting per workspace type.
 - `Attr.raw(cql)` exists as the escape hatch, and a unit test asserts its call-site count against a
   pinned number, so adding one is a deliberate edit to a test.
-- The three uncompilable subqueries are rewritten: `operations/road/__init__.py:678` and `:942`
-  (subqueries against a `ScratchHandle`), and
-  `operations/building/__init__.py` `data_selection` — `Attr("byggtyp_nbr in (select code from
-  codes)")` becomes `Attr.in_(BUILDING_TYPE, codes)` with the lookup read via `read_rows` first.
+- The three uncompilable subqueries are rewritten: the two predicates against a `ScratchHandle`
+  (`thin_road_network`'s `exempt` and `data_selection`'s `where`, the latter
+  `Attr("byggtyp_nbr in (select code from codes)")` becoming `Attr.in_(BUILDING_TYPE, codes)`
+  with the lookup read via `read_rows` first) are done; the `calculate_field` expression in
+  `finalize_road_attributes` remains, as the status says.
 - The 39 `deleteRow()` sites have a target form: `select(where=~Attr.in_(id, ids))`.
 
-**files touched** `template_code/ag/ports/geometry_ops.py`,
-`template_code/ag/adapters/arcpy/predicates.py`, `template_code/ag/operations/road/__init__.py`,
-`template_code/ag/operations/building/__init__.py`,
-`template_code/tests/unit/test_predicates.py`.
+**files touched** `src/ag/ports/predicates.py`,
+`src/ag/adapters/arcpy/support/predicate_compiler.py`,
+`tests/fixtures/example_pipelines/operations/road/__init__.py`,
+`tests/fixtures/example_pipelines/operations/building/__init__.py`,
+`tests/unit/ports/test_predicates.py`.
 
 **depends on** nothing.
 
@@ -969,7 +980,7 @@ connector geometry. This matches `generalization/n100/road/ramps.py:56-61`, wher
 removes ramps from the copy and the output is all remaining roads plus `new_lines`. Today the
 template does the opposite and every non-ramp road vanishes.
 
-**files touched** `template_code/ag/operations/road/__init__.py`.
+**files touched** `tests/fixtures/example_pipelines/operations/road/__init__.py`.
 
 **depends on** nothing.
 
@@ -1089,8 +1100,9 @@ are never written to either.
   on an id the dissolve just re-minted.
 - `ROAD_RANKS` may remain a `StageOutput` as a diagnostic; nothing reads it back by id.
 
-**files touched** `template_code/ag/ports/geometry_ops.py`,
-`template_code/ag/operations/road/__init__.py`, `template_code/ag/pipelines/road/n100.py`.
+**files touched** `src/ag/ports/geometry_ops.py`,
+`tests/fixtures/example_pipelines/operations/road/__init__.py`,
+`tests/fixtures/example_pipelines/pipelines/road/n100.py`.
 
 **depends on** T2.4.
 
@@ -2222,7 +2234,7 @@ The `Derived` at `pipelines/building/n100_objects.py:55` and the `StageOutput` a
 `n100_stages.py:135` are deleted, with the import and the two docstring paragraphs that explain
 them; `displacement_feature = handle()` stays.
 
-**files touched** `template_code/ag/runtime/`,
+**files touched** `src/ag/runtime/`,
 `tests/fixtures/example_pipelines/pipelines/building/n100_objects.py`,
 `tests/fixtures/example_pipelines/pipelines/building/n100_stages.py`.
 
@@ -2577,7 +2589,8 @@ under the same heading, because no ADR defines the storage scopes. **placement**
 retired. The check-terminology hook is the acceptance for the anchors.
 
 Not in this task: §2.5 and the example's locations, which are already rewritten; the fixtures'
-`gs://` locations and their docstrings, which belong to the destinations item.
+locations and docstrings, which are `s3://` and speak of classification only since slice 1c,
+and whose remaining question, how a location carries a storage classification, is T5.6.
 
 **files touched** `docs/refactor/02-runtime.md`, `docs/refactor/03-architecture.md`,
 `docs/terminology.md`.
@@ -2600,7 +2613,7 @@ end without the engine. The image probe is prepared: the marked suite under
 `tests/conformance` and `tests/engine`, with one session per test process from
 `tests/support/arcpy/session.py`, since the refusal would otherwise fire on the second
 fixture; `tests/conftest.py` answers whether ArcPy is installed through `find_spec`, so
-collection imports nothing. The probe's result is the architect's to paste into
+collection imports nothing. The image probe passed on 2026-12-10; the output is in
 `findings/slice_1c_stage_entry_evidence.md`.
 
 **what done means** `open_session` (`src/ag/adapters/arcpy/session.py`) is the process's
@@ -2752,8 +2765,11 @@ stage workspace, at the path the scratch manager materialised for its handle, th
 port and before the first operation; `runtime/stage_entry.py` keeps the presence check and
 `StageInputMissing` behind the copy. Until this lands the local runner cannot complete a
 stage with inputs: `python -m ag.runtime.local` stops at the input check, and the tests put
-inputs in place through test support (`tests/unit/runtime/test_stage_entry.py` seeds the
-store at the materialised path). The slice 5 `stage_down` wraps the same step with the
+inputs in place through test support: `run_operations` is `prepare` (materialise, create the
+workspaces) followed by `run_prepared` (check the inputs, dispatch, sweep), and
+`tests/conformance/test_stage_entry.py` seeds the two inputs of the building selection stage
+into the stage workspace between the two, on both adapters. The copy lands in that seam, and the
+seam stays, since the test still seeds. The slice 5 `stage_down` wraps the same step with the
 transfer from the volume.
 
 **files touched** `src/ag/runtime/stage_entry.py`, `tests/unit/runtime/test_stage_entry.py`,
@@ -2782,3 +2798,54 @@ orchestrator's Job template.
 **depends on** the dispatch adapter (ADR-0018 AR-D26); nothing in the runtime.
 
 **decision refs** ADR-0018 AR-D25, AR-D26.
+
+---
+
+## 51. T7.10 — Declarations import with the filesystem denied
+
+**status:** not started. The other half of `02-runtime.md` §2.6's guard,
+`tests/static/test_fixtures_import_without_engine.py`, landed in slice 1c and enforces the
+`arcpy` half only.
+
+**what done means** The subprocess that imports every module under
+`tests/fixtures/example_pipelines/` with `arcpy` blocked also denies filesystem access, so a
+declaration that opens a dataset or reads a file to decide a name fails at import. What "denied"
+means on both platforms is the task's first question: a meta path finder covers the import, and
+nothing comparable covers `open` and the `os` calls without a sandbox or a patched `builtins`,
+so the task names the mechanism, breaks it once, and records what it does not catch.
+
+**files touched** `tests/static/test_fixtures_import_without_engine.py`,
+`tools/break_once/cases/example_pipelines.py` (explicit request), `02-runtime.md` §2.6.
+
+**depends on** nothing.
+
+**decision refs** `02-runtime.md` §2.6; no A-item.
+
+---
+
+## 52. T5.6 — Destinations: the storage classification of a location, and `check_publications`
+
+**status:** not started. Named as "the destinations item" by `findings/implementation_plan.md`
+§3.1 and by T7.8 before it had a row.
+
+**what done means** A location says what classification may be stored at it, by a mechanism
+this task chooses: a convention over the object store's bucket names, a field beside the
+location on `ExternalSource` and `ProductIdentity`, or a registry the composition root reads.
+`core/validation.py` `check_publications` is implemented against it: for each `Publish`,
+`policy.publication_classification` must permit storage at the identity's location, and a
+restricted object bound for a location that does not permit it is reported before any pod is
+created (`02-runtime.md` §8 item 15). The building example's deliberately inconsistent
+`N100_BUILDING_POLYGONS` publication (`pipelines/building/n100_stages.py`, no `reclassify_to`
+on a product that computes PREM_ONLY) is its first case and must be reported; a minimal fixture
+with a restricted object published to a forbidden location is the second. The fixture
+docstrings that today say "once a location carries a storage classification" are rewritten to
+say what it is.
+
+**files touched** `src/ag/core/validation.py`, `src/ag/core/data_objects.py` or
+`src/ag/runtime/compose.py` by the mechanism chosen, `tests/unit/core/`,
+`tests/fixtures/example_pipelines/products.py`, `sources.py` and
+`pipelines/building/n100_stages.py`.
+
+**depends on** nothing.
+
+**decision refs** ADR-0021 ST-D5; ADR-0018 Direction 6.

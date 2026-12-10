@@ -1,9 +1,5 @@
-"""TEMPLATE / EXAMPLE — a worked pipeline. Target: `src/ag/operations/road/tuning/__init__.py`.
-
-BASE road configs. Every field stated exactly once.
-
-In reality this is `generalization/road/tuning/__init__.py`, with `n50.py` and
-`n100.py` beside it holding one `replace` delta each.
+"""Base road configs. Every field stated exactly once; `n100.py` beside it holds one
+`replace` delta per config.
 
 BASE PLUS ONE DELTA. NO RESOLUTION MECHANISM.
 
@@ -32,7 +28,7 @@ the nesting: declare it once per scale and reference it from both.
 
 from __future__ import annotations
 
-from example_pipelines.operations.road import (
+from tests.fixtures.example_pipelines.operations.road import (
     HierarchyConfig,
     JoinAdminConfig,
     MergeDividedConfig,

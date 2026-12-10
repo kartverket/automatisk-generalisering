@@ -1,8 +1,4 @@
-"""TEMPLATE / EXAMPLE — a worked pipeline. Target: `src/ag/pipelines/building/n100_objects.py`.
-
-The object declarations for (N100, building).
-
-In reality this is `pipelines/building/n100/objects.py`.
+"""The object declarations for (N100, building).
 
 WHAT THIS FILE USED TO BE, AND WHY IT CHANGED
 
@@ -23,10 +19,8 @@ What remains here is what is genuinely local: the objects this pipeline creates.
 
 from __future__ import annotations
 
-from ag.core.types import DataType
 from ag.core.data_objects import Derived
-from example_pipelines.products import N50_BUILDING_POLYGONS, N100_ROAD
-from example_pipelines.sources import MUNICIPALITY_CODES, NVDB_ROADS
+from tests.fixtures.example_pipelines.products import N50_BUILDING_POLYGONS
 
 # ---------------------------------------------------------------------------
 # Derived objects.
@@ -58,12 +52,3 @@ become stage output. So it is a scratch handle in stages.py, crosses no boundary
 has no origin to declare. Either an object crosses a boundary and is a Derived, or it
 does not and is a handle; this one does not.
 """
-
-ADDRESSED_BUILDINGS = Derived(
-    "addressed_buildings",
-    origin=(N50_BUILDING_POLYGONS, MUNICIPALITY_CODES),
-    data_type=DataType.FEATURE_CLASS,
-)
-"""TWO origins, because data is genuinely combined - a table join merges attributes
-from MUNICIPALITY_CODES into the building records. Contrast DISPLACED, where the
-roads only influenced geometry and contributed no data."""

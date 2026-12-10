@@ -1,11 +1,8 @@
-"""TEMPLATE — not shipped. Target module: `src/ag/sources.py`.
+"""Every external source the worked examples read. One declaration each, nowhere else.
 
-Every external source in the project. One declaration each, nowhere else.
-
-A LEAF MODULE. It imports core_types and data_objects and nothing else - never a
-pipeline, never a generalization module. An import-linter contract enforces that
-(see .importlinter); without it, one convenience import turns this into a cycle and
-the "read one file and see everything entering the project" property is gone.
+A leaf module: it imports `ag.core` and nothing else, never a pipeline. Without that,
+one convenience import turns this into a cycle and the property that one file shows
+everything entering the project is gone.
 
 WHY THIS IS CENTRAL AND `products.py` IS TOO, WHEN NOTHING ELSE IN THIS DESIGN IS
 
@@ -17,7 +14,7 @@ reconciling them. That is a genuine leak, not a tidiness complaint:
     declaration of NVDB_Roads that omitted `classification` compared equal, hashed
     equal, and linked as the same identity. policy.classification_of joins over the
     sources reached by THAT pipeline's wiring, so the omitting pipeline computed
-    CLOUD_OK for restricted data and scheduled itself into the cloud. No error
+    CLOUD_OK for restricted data, which permits storing it where it may not go. No error
     anywhere - the check would have caught a location disagreement, and legality was
     not what it compared.
 
@@ -36,8 +33,8 @@ consumer treats it as external input.
 
 from __future__ import annotations
 
-from ag.core.types import Classification, DataType, Scale
 from ag.core.data_objects import ExternalSource
+from ag.core.types import Classification, DataType, Scale
 
 # ---------------------------------------------------------------------------
 # Restricted
@@ -52,9 +49,8 @@ NVDB_ROADS = ExternalSource(
 """Authoritative road source geometry.
 
 Read as CONTEXT by road_n100's network stage and by building_n100's displacement
-stage. Its s3:// location is why both pipelines run on-prem, and its PREM_ONLY
-classification is why everything either stage produces is PREM_ONLY until a Publish
-asserts otherwise.
+stage. Its PREM_ONLY classification is why everything either stage produces is
+PREM_ONLY until a Publish asserts otherwise; where it is stored says nothing about that.
 """
 
 
@@ -65,7 +61,7 @@ asserts otherwise.
 ADMIN_AREAS = ExternalSource(
     dataset="AdminAreas",
     scale=Scale.RAW,
-    location="gs://kv-source/admin/areas.gdb",
+    location="s3://kv-source/admin/areas.gdb",
     classification=Classification.CLOUD_OK,
 )
 """Municipality and county polygons. Spatial CONTEXT where it is read: filtered to the
@@ -74,7 +70,7 @@ halo of the stage's PROCESSING roads, then partitioned with the same overlap."""
 MATRIKKEL = ExternalSource(
     dataset="Matrikkel",
     scale=Scale.RAW,
-    location="gs://kv-source/matrikkel/buildings.gdb",
+    location="s3://kv-source/matrikkel/buildings.gdb",
     classification=Classification.CLOUD_OK,
 )
 """The cadastre. Building attributes are joined from it, which is what makes
@@ -83,7 +79,7 @@ building_n100's addressed objects multi-origin."""
 MUNICIPALITY_CODES = ExternalSource(
     dataset="MunicipalityCodes",
     scale=Scale.RAW,
-    location="gs://kv-source/admin/municipality_codes.gdb",
+    location="s3://kv-source/admin/municipality_codes.gdb",
     classification=Classification.CLOUD_OK,
     data_type=DataType.TABLE,
 )
