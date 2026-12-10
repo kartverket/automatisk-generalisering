@@ -10,6 +10,7 @@ Subpackages
    tests.unit.adapters
    tests.unit.core
    tests.unit.docs
+   tests.unit.fixtures
    tests.unit.lineage
    tests.unit.ports
    tests.unit.runtime

@@ -123,7 +123,6 @@
 </section>
 <section id="module-tests.fixtures.example_pipelines.tuning.scale.n100">
 <span id="tests-fixtures-example-pipelines-tuning-scale-n100-module"></span><h2>tests.fixtures.example_pipelines.tuning.scale.n100 module<a class="headerlink" href="#module-tests.fixtures.example_pipelines.tuning.scale.n100" title="Link to this heading"></a></h2>
-<p>TEMPLATE / EXAMPLE — a worked pipeline. Target: <cite>src/ag/tuning/scale/n100.py</cite>.</p>
 <p>Cartographic constants at N100. Shared across every object at this scale.</p>
 <p>Plain module-level floats, not a dataclass. There is nothing to validate and nothing
 to pass around: a config module references one by name, and that reference IS the
@@ -171,11 +170,10 @@ made NVDB restricted.</p>
 </section>
 <section id="module-tests.fixtures.example_pipelines.tuning.scale">
 <span id="module-contents"></span><h2>Module contents<a class="headerlink" href="#module-tests.fixtures.example_pipelines.tuning.scale" title="Link to this heading"></a></h2>
-<p>TEMPLATE / EXAMPLE — a worked pipeline. Target: <cite>src/ag/tuning/scale/__init__.py</cite>.</p>
-<p>Cartographic constants shared ACROSS objects at one scale.</p>
-<p>In reality this is <cite>tuning/scale/</cite>. One module per scale, holding the values that
-are properties of the MAP rather than of any one pipeline: what is visible at this
-scale, what separation reads as two features rather than one.</p>
+<p>Cartographic constants shared across objects at one scale.</p>
+<p>One module per scale, holding the values that are properties of the map rather than
+of any one pipeline: what is visible at this scale, what separation reads as two
+features rather than one.</p>
 <p>WHY THIS LAYER EXISTS SEPARATELY FROM AN OBJECT’S TUNING</p>
 <p>“The minimum length a feature is visible at N100” is one cartographic fact. Road
 thinning, river pruning and building elimination all spend it. Written three times it

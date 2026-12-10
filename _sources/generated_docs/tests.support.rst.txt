@@ -36,6 +36,14 @@ tests.support.gdb\_cases module
    :show-inheritance:
    :undoc-members:
 
+tests.support.local\_scope module
+---------------------------------
+
+.. automodule:: tests.support.local_scope
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 tests.support.memory module
 ---------------------------
 

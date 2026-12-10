@@ -10,6 +10,17 @@ Subpackages
    tests.fixtures.example_pipelines.operations.building
    tests.fixtures.example_pipelines.operations.road
 
+Submodules
+----------
+
+tests.fixtures.example\_pipelines.operations.pending\_values module
+-------------------------------------------------------------------
+
+.. automodule:: tests.fixtures.example_pipelines.operations.pending_values
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 Module contents
 ---------------
 

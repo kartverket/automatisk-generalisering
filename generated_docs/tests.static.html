@@ -157,6 +157,28 @@ type, every hand-out would type-check and nothing in strict mode would say so.</
 <dd></dd></dl>
 
 </section>
+<section id="tests-static-test-fixture-ignores-module">
+<h2>tests.static.test_fixture_ignores module<a class="headerlink" href="#tests-static-test-fixture-ignores-module" title="Link to this heading"></a></h2>
+</section>
+<section id="module-tests.static.test_fixtures_import_without_engine">
+<span id="tests-static-test-fixtures-import-without-engine-module"></span><h2>tests.static.test_fixtures_import_without_engine module<a class="headerlink" href="#module-tests.static.test_fixtures_import_without_engine" title="Link to this heading"></a></h2>
+<p>Every fixture module imports with <cite>arcpy</cite> blocked: 02-runtime §2.6’s first half.</p>
+<p>What: a subprocess installs a meta path finder that raises on any import of <cite>arcpy</cite> or a
+module under it, imports every module under <cite>tests/fixtures/example_pipelines</cite>, and
+prints how many; the test holds that count to the modules it finds itself, so a module
+the subprocess skipped would show. The filesystem half of §2.6 is not enforced here.</p>
+<p>Why: the declarations are read by derivation, classification and validation without
+running anything, so constructing one must need no engine; the fixtures are the
+declarations this repository has. A separate process, because this one may already hold
+the engine or the fake under its name. A case in <cite>tools/break_once/cases/example_pipelines.py</cite>
+adds an <cite>import arcpy</cite> to a fixture module and this test must then fail, which is also
+what shows the finder bites.</p>
+<dl class="py function">
+<dt class="sig sig-object py" id="tests.static.test_fixtures_import_without_engine.test_every_fixture_module_imports_with_arcpy_blocked">
+<span class="sig-prename descclassname"><span class="pre">tests.static.test_fixtures_import_without_engine.</span></span><span class="sig-name descname"><span class="pre">test_every_fixture_module_imports_with_arcpy_blocked</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../_modules/tests/static/test_fixtures_import_without_engine.html#test_every_fixture_module_imports_with_arcpy_blocked"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#tests.static.test_fixtures_import_without_engine.test_every_fixture_module_imports_with_arcpy_blocked" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+</section>
 <section id="tests-static-test-import-contracts-module">
 <h2>tests.static.test_import_contracts module<a class="headerlink" href="#tests-static-test-import-contracts-module" title="Link to this heading"></a></h2>
 </section>

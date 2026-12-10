@@ -134,6 +134,18 @@
 </li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="tests.fixtures.example_pipelines.operations.html#submodules">Submodules</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tests.fixtures.example_pipelines.operations.html#module-tests.fixtures.example_pipelines.operations.pending_values">tests.fixtures.example_pipelines.operations.pending_values module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="tests.fixtures.example_pipelines.operations.html#tests.fixtures.example_pipelines.operations.pending_values.DissolveOption"><code class="docutils literal notranslate"><span class="pre">DissolveOption</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="tests.fixtures.example_pipelines.operations.html#tests.fixtures.example_pipelines.operations.pending_values.DissolveOption.SINGLE_PART"><code class="docutils literal notranslate"><span class="pre">DissolveOption.SINGLE_PART</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="tests.fixtures.example_pipelines.operations.html#tests.fixtures.example_pipelines.operations.pending_values.VertexPosition"><code class="docutils literal notranslate"><span class="pre">VertexPosition</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="tests.fixtures.example_pipelines.operations.html#tests.fixtures.example_pipelines.operations.pending_values.VertexPosition.BOTH_ENDS"><code class="docutils literal notranslate"><span class="pre">VertexPosition.BOTH_ENDS</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="tests.fixtures.example_pipelines.operations.html#module-tests.fixtures.example_pipelines.operations">Module contents</a></li>
 </ul>
 </li>
@@ -187,12 +199,18 @@
 </section>
 <section id="module-tests.fixtures.example_pipelines">
 <span id="module-contents"></span><h2>Module contents<a class="headerlink" href="#module-tests.fixtures.example_pipelines" title="Link to this heading"></a></h2>
-<p>The template’s worked examples: two pipelines, their operations, tuning and identities.</p>
-<p>Inert while the <cite>ag.core</cite> and <cite>ag.ports</cite> modules they import do not exist in <cite>src/ag</cite>:
-excluded from type checking, linting and collection until then, and run meanwhile by the
-template they came from. They are fixtures, not shipped code: their known defects are tracked
-against them here, and they import each other as <cite>example_pipelines.*</cite>, never as <cite>ag.*</cite>, so
-nothing under <cite>ag</cite> can depend on them.</p>
+<p>The worked examples: two pipelines, their operations, tuning and identities.</p>
+<p>What: a road pipeline of three stages and a building pipeline of two, written against
+the ports, with the sources, products and classification policy they share. They are
+test fixtures: the stage tests run the building selection stage through the stage entry
+on both adapters, the surface-completeness run executes every operation of every stage
+against the recording spy, and the declaration tests build calls from them. They import
+<cite>ag</cite> and each other as <cite>tests.fixtures.example_pipelines.*</cite>, never as <cite>ag.*</cite>, so nothing
+under <cite>ag</cite> can depend on them.</p>
+<p>Why: an operation that calls a method no port declares is kept, with the call marked for
+the type checker and listed by the surface-completeness run, because the fixtures are the
+inventory of what the ports still have to offer. A static test holds the marked calls
+equal to the undeclared ones, so each mark goes when its method is declared.</p>
 </section>
 </section>
 

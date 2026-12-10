@@ -60,6 +60,22 @@ tests.static.test\_facade\_typing module
    :show-inheritance:
    :undoc-members:
 
+tests.static.test\_fixture\_ignores module
+------------------------------------------
+
+.. automodule:: tests.static.test_fixture_ignores
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+tests.static.test\_fixtures\_import\_without\_engine module
+-----------------------------------------------------------
+
+.. automodule:: tests.static.test_fixtures_import_without_engine
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 tests.static.test\_import\_contracts module
 -------------------------------------------
 
