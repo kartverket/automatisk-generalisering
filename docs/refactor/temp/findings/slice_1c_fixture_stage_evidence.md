@@ -1,11 +1,10 @@
 # Slice 1c evidence: the fixture stage end to end
 
-**Status:** FILLED, 2026-12-09, except the image run, whose result the architect pastes
-below. Opened for the change that makes `tests/fixtures/example_pipelines/` live, runs the
-building selection stage through the stage entry on both adapters, lifts the recording spy
-and the surface-completeness run, lifts the road declaration tests, and adds the
-arcpy-blocked import guard. Every check below is engine-free; the one engine run is the
-image run.
+**Status:** FILLED, 2026-12-10, the image run included. Opened for the change that makes
+`tests/fixtures/example_pipelines/` live, runs the building selection stage through the
+stage entry on both adapters, lifts the recording spy and the surface-completeness run,
+lifts the road declaration tests, and adds the arcpy-blocked import guard. Every check
+below is engine-free; the one engine run is the image run.
 
 ## What landed
 
@@ -260,7 +259,9 @@ whether `select` with `Attr.in_` over the two codes read back from the table kee
 and 2, whether `explode_multipart` yields three rows from them, and whether the sweep
 accepts both outputs. On a failure the assertion prints the sorted types read back.
 
-**Result:** not run; the architect pastes it here.
+**Result:** run by the architect 2026-12-10, output pasted: `collected 90 items / 30
+deselected / 60 selected`, `tests/conformance/test_stage_entry.py .`, `60 passed, 30
+deselected in 104.80s`. The stage ran to completion on ArcPy; every point listed above held.
 
 ## Observations, not decided here
 

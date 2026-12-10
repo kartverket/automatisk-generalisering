@@ -157,7 +157,7 @@ work but have different lifetimes and different modules.
 | 44 | T7.6 | Legacy lint baseline: undefined names `[INDEPENDENT]` | not started |
 | 45 | T7.7 | Legacy lint baseline: the remaining entries, per directory `[INDEPENDENT]` | not started |
 | 46 | T7.8 | `02-runtime` and `03-architecture` without placement or the cloud | not started; before slice 1c merges |
-| 47 | T2.14 | `open_session` contains the engine's import | **done** (slice 1c); the image probe prepared, its result pending the architect's run |
+| 47 | T2.14 | `open_session` contains the engine's import | **done** (slice 1c); the image probe passed 2026-12-10 |
 | 48 | T7.9 | Name-length report `[INDEPENDENT]` | not started; under `tools/`, explicit request needed |
 | 49 | T2.15 | Stage inputs into the stage workspace | not started; with the `copy` port method |
 | 50 | T3.9 | Exit codes for `podFailurePolicy` | not started; with the Kubernetes dispatch adapter (slice 5) |
@@ -2613,7 +2613,7 @@ end without the engine. The image probe is prepared: the marked suite under
 `tests/conformance` and `tests/engine`, with one session per test process from
 `tests/support/arcpy/session.py`, since the refusal would otherwise fire on the second
 fixture; `tests/conftest.py` answers whether ArcPy is installed through `find_spec`, so
-collection imports nothing. The probe's result is the architect's to paste into
+collection imports nothing. The image probe passed on 2026-12-10; the output is in
 `findings/slice_1c_stage_entry_evidence.md`.
 
 **what done means** `open_session` (`src/ag/adapters/arcpy/session.py`) is the process's

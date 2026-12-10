@@ -1,13 +1,13 @@
 # Slice 1c evidence: the stage entry and the local runner
 
-**Status:** FILLED, 2026-12-03, except the image probe, whose result the architect pastes
-below. Opened for the change that lifts `runtime/stage_entry.py`, `core/locations.py`,
-`ports/archive.py` and `staging/transfer.py`, each citing its verdict in
-`template_review.md`, and writes `runtime/env.py`, `runtime/compose.py`,
-`runtime/stage_ref.py`, `runtime/pod.py`, `runtime/pod_entry.py`, `runtime/local.py`,
-`adapters/storage/filesystem.py`, `adapters/errors.py` and `runtime/errors.py`; the entry
-half of A29 (T2.13); and the containment of the engine's import in `open_session` (T2.14,
-ADR-0018 AR-D27). Every check below is engine-free; the one engine run is the probe.
+**Status:** FILLED, 2026-12-10, the image probe included. Opened for the change that lifts
+`runtime/stage_entry.py`, `core/locations.py`, `ports/archive.py` and
+`staging/transfer.py`, each citing its verdict in `template_review.md`, and writes
+`runtime/env.py`, `runtime/compose.py`, `runtime/stage_ref.py`, `runtime/pod.py`,
+`runtime/pod_entry.py`, `runtime/local.py`, `adapters/storage/filesystem.py`,
+`adapters/errors.py` and `runtime/errors.py`; the entry half of A29 (T2.13); and the
+containment of the engine's import in `open_session` (T2.14, ADR-0018 AR-D27). Every
+check below is engine-free; the one engine run is the probe.
 
 ## What landed
 
@@ -176,7 +176,11 @@ docker run --rm -v "$PWD":/work:ro -v "$PROBE_DATA":/data -w /work \
 No stage under `ag.generalization.` exists yet to name there; the command is for the
 first that does.
 
-**Result:** not run; the architect pastes it here.
+**Result:** run by the architect 2026-12-10, output pasted:
+`tests/engine/arcpy/test_session.py .....`, `60 passed, 30 deselected in 104.80s`. Every
+marked test passed with one session per process; the drain rule held; the restoration did
+not break the engine, so the AR-D27 fallback is not taken. The pod entry run was not
+performed: no stage under `ag.generalization.` exists to name.
 
 ## Observations, not decided here
 
