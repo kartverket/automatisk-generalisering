@@ -790,6 +790,9 @@ def build_adjacency_with_medium(files: dict, lines, medium_field="medium"):
     Creates adjecency graph of roads that intersect using near table 0 meter, but with a check for medium attribute to avoid false connections where roads arent actually connected but just intersect in the geometry due to overpasses etc.
     If different mediums only keep as adjecent if they intersect at endpoints.
     Inputs need to be dissolved on medium and nothing else
+
+    This one uses the 1-endpoint rule for different mediums.
+    meaning only one endpoint need to intersect different medium to be adjacent
     """
     adjacency = defaultdict(set)
     near_table = files["near_table"]
@@ -846,6 +849,76 @@ def build_adjacency_with_medium(files: dict, lines, medium_field="medium"):
             # det at andre ting er burdert i dissolven kan føre til at en bru er delt i 2 akkuratt hvor veien under krysser
             # da hadde det jo blitt en path som egentlig ikke eksisterer
             if any(pt in ep1 or pt in ep2 for pt in inter_pts):
+                adjacency[in_fid].add(near_fid)
+
+    arcpy.management.Delete(near_table)
+    return adjacency
+
+
+def build_adjacency_with_medium_2_endpoints_rule(
+    files: dict, lines, medium_field="medium"
+):
+    """
+    Creates adjecency graph of roads that intersect using near table 0 meter, but with a check for medium attribute to avoid false connections where roads arent actually connected but just intersect in the geometry due to overpasses etc.
+    If different mediums only keep as adjecent if they intersect at endpoints.
+    Inputs need to be dissolved on medium and nothing else
+
+    This one has the 2-endpoints rule for different mediums.
+    meaning 2 endpoints of different roads must intersect for different mediums to be adjacent
+    """
+    adjacency = defaultdict(set)
+    near_table = files["near_table"]
+    arcpy.analysis.GenerateNearTable(
+        in_features=lines,
+        near_features=lines,
+        out_table=near_table,
+        search_radius="0 Meters",
+        closest="ALL",
+    )
+
+    # Cache shapes and medium values to avoid repeated cursors
+    shapes = {}
+    mediums = {}
+    with arcpy.da.SearchCursor(lines, ["OID@", "SHAPE@", medium_field]) as cur:
+        for oid, shape, med in cur:
+            shapes[oid] = shape
+            mediums[oid] = med
+
+    with arcpy.da.SearchCursor(near_table, ["IN_FID", "NEAR_FID"]) as cursor:
+        for in_fid, near_fid in cursor:
+            if in_fid == near_fid:
+                continue
+            # fast path: same medium -> neighbour
+            if mediums.get(in_fid) == mediums.get(near_fid):
+                adjacency[in_fid].add(near_fid)
+                continue
+
+            g1 = shapes.get(in_fid)
+            g2 = shapes.get(near_fid)
+            if g1 is None or g2 is None:
+                continue
+
+            # compute intersection geometry (dimension 1 = point)
+            inter = g1.intersect(g2, 1)  # 1 for point output
+            if inter is None:
+                continue
+
+            # collect intersection points as coordinate tuples
+            inter_pts = set()
+            for p in inter:
+                inter_pts.add((p.X, p.Y))
+
+            if not inter_pts:
+                continue
+
+            # endpoints of each polyline
+            ep1 = _endpoints(g1)
+            ep2 = _endpoints(g2)
+
+            # Both endpoints must intersect for different mediums
+            if any(pt in ep1 for pt in inter_pts) and any(
+                pt in ep2 for pt in inter_pts
+            ):
                 adjacency[in_fid].add(near_fid)
 
     arcpy.management.Delete(near_table)
@@ -2988,7 +3061,7 @@ def _write_new_lines_feature_class(
                 if touching:
                     data["motorvegtype"] = max(
                         touching + [data.get("motorvegtype")],
-                        key=lambda v: _MOTORVEGTYPE_SCORE.get(v, 0),
+                        key=lambda v: _MOTORVEGTYPE_SCORE.get(v, 5),
                     )
                 row = [line] + [data.get(field, None) for field in fields[1:]]
                 i_cur.insertRow(row)
@@ -3287,9 +3360,11 @@ def main_part_2(input_roads_fc: str, input_points_fc: str, output_points_fc: str
     if arcpy.Exists(output_points_fc):
         arcpy.management.Delete(output_points_fc)
 
-    target_ramp_id = "118"
+    target_ramp_id = "258754930659072941"
 
     def print_target_ramp_id(stage: str, feature_class: str) -> None:
+        if target_ramp_id is None:
+            return
         if not arcpy.Exists(feature_class):
             print(
                 f"[main_part_2] ramp_id={target_ramp_id} {stage}: "
@@ -3571,7 +3646,24 @@ def find_surviving_potential_points(files: dict, input_points: str):
     excluding endpoints
 
     """
-    rid_points = defaultdict(list)
+
+    attr_fields = [
+        f.name
+        for f in arcpy.ListFields(input_points)
+        if f.type not in ("OID", "Geometry")
+    ]
+    attr_fields.remove("ramp_id")
+    fields = ["ramp_id"] + attr_fields + ["SHAPE@"]
+
+    all_input_points: dict[str, list[tuple]] = {}
+    with arcpy.da.SearchCursor(input_points, fields) as s_cur:
+        for srow in s_cur:
+            if all_input_points.get(str(srow[0])):
+                all_input_points[str(srow[0])].append(srow)
+            else:
+                all_input_points.setdefault(str(srow[0]), [srow])
+
+    rid_points: dict[str, list[list]] = defaultdict(list)
 
     # Read roads into memory grouped by OID
     road_m = {}
@@ -3579,8 +3671,8 @@ def find_surviving_potential_points(files: dict, input_points: str):
     road_motorvegtype = {}
     road_geom = {}
     in_fc = files["exploded_roads_dissolved"]
-    fields = ["OID@", "medium", "ramp_id", "motorvegtype", "SHAPE@"]
-    with arcpy.da.SearchCursor(in_fc, fields) as s_cur:
+    road_fields = ["OID@", "medium", "ramp_id", "motorvegtype", "SHAPE@"]
+    with arcpy.da.SearchCursor(in_fc, road_fields) as s_cur:
         for oid, med, rid, motorvegtype, geom in s_cur:
             # skip null ramp_id
             if rid is None:
@@ -3650,6 +3742,8 @@ def find_surviving_potential_points(files: dict, input_points: str):
 
                 # iterate resulting points
 
+                distance = float("inf")
+                closest_row = []
                 for p in inter:
                     if p is None:
                         continue
@@ -3669,42 +3763,27 @@ def find_surviving_potential_points(files: dict, input_points: str):
                         if sr is not None
                         else arcpy.PointGeometry(arcpy.Point(p.X, p.Y))
                     )
-                    rid_points[rid].append(pg)
+
+                    input_points_with_rid = all_input_points.get(rid, [])
+                    for ip in input_points_with_rid:
+                        d = pg.distanceTo(ip[-1])
+                        if d < distance:
+                            distance = d
+                            closest_row = list(ip)
+                            closest_row[-1] = pg
+
+                if closest_row:
+                    rid_points[rid].append(closest_row)
 
     # delete existing
     out_fc = files["potential_points_part2"]
     arcpy.management.CopyFeatures(input_points, out_fc)
     arcpy.management.DeleteRows(out_fc)
 
-    attr_fields = [
-        f.name
-        for f in arcpy.ListFields(input_points)
-        if f.type not in ("OID", "Geometry")
-    ]
-    attr_fields.remove("ramp_id")
-    fields = ["ramp_id"] + attr_fields + ["SHAPE@"]
-
-    best_rows: dict[str, tuple[float, list[Any]]] = {}
-    with arcpy.da.SearchCursor(input_points, fields) as s_cur:
-        for srow in s_cur:
-            rid_key = str(srow[0])
-            pts = rid_points.get(rid_key)
-            if not pts:
-                continue
-
-            new_shape = min(pts, key=lambda p: p.distanceTo(srow[-1]))
-            distance = new_shape.distanceTo(srow[-1])
-            best_row = best_rows.get(rid_key)
-            if best_row is not None and distance >= best_row[0]:
-                continue
-
-            new_row = list(srow)
-            new_row[-1] = new_shape  # replace shape
-            best_rows[rid_key] = (distance, new_row)
-
     with arcpy.da.InsertCursor(out_fc, fields) as ins:
-        for _, new_row in best_rows.values():
-            ins.insertRow(new_row)
+        for _, new_rows in rid_points.items():
+            for new_row in new_rows:
+                ins.insertRow(new_row)
 
     # remove_endpoints_part_2_test(files=files, lines_fc=in_fc, points_fc=out_fc)
     layer = "layer"
@@ -3867,26 +3946,33 @@ def remove_endpoints_part_2(files: dict, lines_fc: str, points_fc: str):
         arcpy.management.Delete(points_lyr)
 
 
-def remove_subsets(files: dict):
+def remove_subsets(files: dict[str, str]) -> None:
     """
     If a surviving point is a subset of another surviving point we remove the one that is the subset
     subset is defined in part 1 of the ramp generalization
     """
-    ramp_ids = set()
-    with arcpy.da.SearchCursor(files["potential_points_part2"], ["ramp_id"]) as s_cur:
-        for row in s_cur:
-            rid = row[0]
-            ramp_ids.add(rid)
+    max_subset_distance_meters = 1000
+    ramp_geometries = defaultdict(list)
+    with arcpy.da.SearchCursor(
+        files["potential_points_part2"], ["ramp_id", "SHAPE@"]
+    ) as s_cur:
+        for rid, geometry in s_cur:
+            if rid is not None and geometry is not None:
+                ramp_geometries[str(rid)].append(geometry)
 
     with arcpy.da.UpdateCursor(
-        files["potential_points_part2"], ["ramp_id", "is_subset"]
+        files["potential_points_part2"], ["ramp_id", "is_subset", "SHAPE@"]
     ) as u_cur:
         for row in u_cur:
-            rid = row[0]
-            if row[1] is None:
+            subset_ids = row[1]
+            if subset_ids is None or row[2] is None:
                 continue
-            subset_ids = [x.strip() for x in str(row[1]).split(",") if x.strip()]
-            if any(sid in ramp_ids for sid in subset_ids):
+            subset_ids = [x.strip() for x in str(subset_ids).split(",") if x.strip()]
+            if any(
+                row[2].distanceTo(subset_geometry) <= max_subset_distance_meters
+                for subset_id in subset_ids
+                for subset_geometry in ramp_geometries.get(subset_id, [])
+            ):
                 u_cur.deleteRow()
 
 
@@ -3912,7 +3998,7 @@ def remove_points_with_short_connections(files: dict, short_path_length: int):
     orig_oid_dissolved_oid = dissolve_and_return_connection(
         files["relevant_roads"], files["relevant_roads_dissolved_medium"], ["medium"]
     )
-    adjacency = build_adjacency_with_medium(
+    adjacency = build_adjacency_with_medium_2_endpoints_rule(
         files, files["relevant_roads_dissolved_medium"]
     )
     remove_points = set()
@@ -3944,7 +4030,7 @@ def remove_points_with_short_connections(files: dict, short_path_length: int):
         if f.type not in ("OID", "Geometry")
     ]
     fid_fields.remove("ramp_id")
-    cursor_fields = ["ramp_id"] + fid_fields + ["SHAPE@"]
+    cursor_fields = ["OID@", "ramp_id", "SHAPE@"]
     all_ramp_oids_per_rampid = defaultdict(set)
     line_geom_dict = defaultdict(set)
     with arcpy.da.SearchCursor(
@@ -3956,15 +4042,13 @@ def remove_points_with_short_connections(files: dict, short_path_length: int):
             line_geom_dict[oid] = geom
 
     with arcpy.da.SearchCursor(files["potential_points_part2"], cursor_fields) as s_cur:
-        for row in s_cur:
-            point_oid = row[0]
-
+        for point_oid, ramp_id, point_geom in s_cur:
             roads = []
             medium = set()
             for key, items in road_geom_rampid_medium.items():
-                if _shares_ramp_id(items[1], point_oid):
+                if _shares_ramp_id(items[1], ramp_id):
                     if items[2] not in medium:
-                        if not items[0].disjoint(row[-1]):
+                        if not items[0].disjoint(point_geom):
                             roads.append(key)
                             medium.add(items[2])
             if len(roads) != 2:
@@ -3973,7 +4057,7 @@ def remove_points_with_short_connections(files: dict, short_path_length: int):
             road_b = roads[1]
             road_a_dissolved = int(orig_oid_dissolved_oid[str(road_a)])
             road_b_dissolved = int(orig_oid_dissolved_oid[str(road_b)])
-            near_set = valid_oids.get(point_oid, set())
+            near_set = valid_oids.get(ramp_id, set())
             all_paths = bfs_all_paths_with_prevous_neighbour_rule(
                 adjacency=adjacency,
                 start=road_a_dissolved,
@@ -3993,7 +4077,7 @@ def remove_points_with_short_connections(files: dict, short_path_length: int):
             if has_short_path:
                 remove_points.add(point_oid)
 
-    with arcpy.da.UpdateCursor(files["potential_points_part2"], ["ramp_id"]) as u_cur:
+    with arcpy.da.UpdateCursor(files["potential_points_part2"], ["OID@"]) as u_cur:
         for row in u_cur:
             if row[0] in remove_points:
                 u_cur.deleteRow()
@@ -4056,8 +4140,32 @@ if __name__ == "__main__":
         ),
     )
     """
+
+    GDB_PATH = r"C:\temp\temp_download\output_index.gdb"
+    """
+    for index in range(33):
+        if index == 1:
+            continue
+        gdb = GDB_PATH.replace("index", str(index))
+        roads_fc = gdb + "\\data_preparation___road_final_output___n100_road"
+        points_fc = gdb + "\\ramps___potential_points___n100_road"
+        output_points = f"{Road_N100.ramps__final_points__n100_road.value}_{index}"
+
+        main_part_2(
+            input_roads_fc=roads_fc,  # Road_N100.data_preparation___road_final_output___n100_road.value,
+            input_points_fc=points_fc,  # Road_N100.ramps__potential_points__n100_road.value,
+            output_points_fc=output_points,
+        )
+        print(f"processed {index}")
+    """
+    index = 4
+    gdb = GDB_PATH.replace("index", str(index))
+    roads_fc = gdb + "\\data_preparation___road_final_output___n100_road"
+    points_fc = gdb + "\\ramps___potential_points___n100_road"
+    output_points = f"{Road_N100.ramps__final_points__n100_road.value}_{index}"
+
     main_part_2(
-        input_roads_fc=r"C:\temp\temp_download\output_3.gdb\data_preparation___road_final_output___n100_road",  # Road_N100.data_preparation___road_final_output___n100_road.value,
-        input_points_fc=r"C:\temp\temp_download\output_3.gdb\ramps___potential_points___n100_road",  # Road_N100.ramps__potential_points__n100_road.value,
-        output_points_fc=Road_N100.ramps__final_points__n100_road.value,
+        input_roads_fc=roads_fc,
+        input_points_fc=points_fc,
+        output_points_fc=f"{Road_N100.ramps__final_points__n100_road.value}_{index}",
     )
