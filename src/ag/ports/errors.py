@@ -8,9 +8,10 @@ Why: adding a port method adds none of these. Its failure modes are an engine fa
 storage failure, a caller breaking the docstring, or one of the parents conditions; a new
 type is justified only by a new recovery, a caller that would catch it differently from
 its siblings, which is why a storage failure has its own: a transport failure is retried
-where an engine failure fails fast (ADR-0018 AR-D23). An
-adapter's own defect is a sibling of this base elsewhere, never a subclass, so code that
-handles a port condition can never swallow a bug in the adapter.
+where an engine failure fails fast. The member a driven system's failure leaves an adapter
+as is declared here (ADR-0018 AR-D23). An adapter's own defect is a sibling of this base
+elsewhere, never a subclass, so code that handles a port condition can never swallow a bug
+in the adapter.
 """
 
 from __future__ import annotations
@@ -48,5 +49,5 @@ class PortContractError(PortError):
 
 
 class StorageError(PortError):
-    """Storage transport failed. The operation and the store's message are in the
-    context."""
+    """Storage transport failed. The context carries the method in `method`, the store
+    call in `tool` and the store's message in `tool_messages`."""

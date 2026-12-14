@@ -104,9 +104,9 @@ decides, per port, which adapter carries it.
   leaves it untranslated: a broken stated precondition leaves as `PortContractError`, a
   failure of the driven system as the `PortError` member `ag.ports.errors` declares for that
   failure, carrying what was asked and what came back, and a defect of the adapter's own as
-  `AdapterDefectError` or unchanged. How an adapter enforces this is its own. The ArcPy adapter enforces the names with a
-  constrained type stub and the direct uses with a static scan; a call on an engine object
-  is a review rule.
+  `AdapterDefectError` or unchanged. How an adapter enforces this is its own. The ArcPy
+  adapter enforces the names with a constrained type stub and the direct uses with a static
+  scan; a call on an engine object is a review rule.
 - **AR-D27** The ArcPy session owns what the engine's import does to the process:
   `open_session` performs the process's first engine import, snapshots the `__main__`
   namespace before it and afterwards restores every name the import added or rebound, and

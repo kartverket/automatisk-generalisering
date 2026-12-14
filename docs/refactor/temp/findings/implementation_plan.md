@@ -1067,16 +1067,16 @@ any settled item goes back to the architect.
   Packing happens at the stage boundary and never per hop (ADR-0021 ST-D26, ADR-0018
   AR-R11); the port's callers hand it files and directories alike and do not know.
 - Errors. A store or transport failure leaves as `StorageError`, exit code 7, with the
-  operation and the store's message in the context; no `minio` exception escapes (ADR-0018
-  AR-D23). Its own class because its recovery differs: the pod failure policy retries a
-  transport failure through its exit code where an engine failure fails fast. Upload to an
-  existing key replaces it; download of a missing key is `PortContractError`. The
-  filesystem client today lets `OSError` from its copy escape (`_copy` in
-  `adapters/storage/filesystem.py`); this change wraps it as `StorageError` with the
-  original as the cause, so both clients deliver a transport failure alike and the shared
-  case covers both. Known cost: a permanent failure such as permission denied is retried
-  to the backoff limit, as an S3 auth failure is; a full volume is T3.8's free-space wait,
-  ahead of the copy.
+  method in `method`, the store call in `tool` and the store's message in `tool_messages`;
+  no `minio` exception escapes (ADR-0018 AR-D23). Its own class because its recovery
+  differs: the pod failure policy retries a transport failure through its exit code where
+  an engine failure fails fast. Upload to an existing key replaces it; download of a
+  missing key is `PortContractError`. The filesystem client today lets `OSError` from its
+  copy escape (`_copy` in `adapters/storage/filesystem.py`); this change wraps it as
+  `StorageError` with the original as the cause, so both clients deliver a transport
+  failure alike and the shared case covers both. Known cost: a permanent failure such as
+  permission denied is retried to the backoff limit, as an S3 auth failure is; a full
+  volume is T3.8's free-space wait, ahead of the copy.
 - Scratch dump. The dump location is keyed by the attempt id ADR-0021 ST-D26 gives an
   attempt (`pod/<i>/<attempt>/`): today `scratch_dump_location` holds no attempt and the
   pod stem is role plus partition index, so a retried pod's dump overwrites an earlier one
@@ -1474,7 +1474,7 @@ docstring says so.
 | layer | module | base | members |
 |---|---|---|---|
 | core | `ag/core/errors.py` | `AgError(Exception)` with an `ErrorContext` | `ErrorContext`; `InjectionError` (a value the runtime should have supplied never was: the `INJECTED` and `NOT_INJECTED` sentinels and an unmaterialised handle raise it from `core/` and `ports/`, so it cannot live in `runtime/`); import-time declaration errors stay `TypeError`/`ValueError` as the template raises them, because they fire while a module is being imported and a project base class buys nothing there |
-| port | `ag/ports/errors.py` | `PortError(AgError)`: what a caller can see from a port call | `EmptyGeometryError`, `UnmatchedInputError`, `ParentsUnavailableError` (all T2.4 / A14.1), `EngineError` (a wrapped vendor exception; the context carries `tool` and `tool_messages`, the message names the engine), `PortContractError` (a caller broke a stated precondition: key in `fields` for `update_rows`, `lineage_id` as a statistic source, an `output` handle equal to the `input`), `StorageError` (a store or transport failure in a storage adapter; the context carries the operation and the store's message) |
+| port | `ag/ports/errors.py` | `PortError(AgError)`: what a caller can see from a port call | `EmptyGeometryError`, `UnmatchedInputError`, `ParentsUnavailableError` (all T2.4 / A14.1), `EngineError` (a wrapped vendor exception; the context carries `tool` and `tool_messages`, the message names the engine), `PortContractError` (a caller broke a stated precondition: key in `fields` for `update_rows`, `lineage_id` as a statistic source, an `output` handle equal to the `input`), `StorageError` (a store or transport failure in a storage adapter; the context carries the method in `method`, the store call in `tool` and the store's message in `tool_messages`) |
 | adapter | `ag/adapters/errors.py` | `AdapterDefectError(AgError)`: the adapter itself is wrong, never a data condition. A **sibling** of `PortError`, not a subclass: code that handles `PortError` must never swallow a defect in the adapter | `LocatorContractError` (a cross-key pair from a locator), `CapabilityError` (a method called that the record says is unsupported, other than parents) |
 | lineage | `ag/lineage/errors.py` | `LineageError(AgError)` | `LineageFieldError` (B10: column absent, duplicate, wrong type; A11.12: null on `CARRY`), `DesignCeilingError`, `ResourceCeilingError` (A11.4a, two types because the fixes differ), `ParentsOnUnbearingSubjectError` (A11.15 d), `ForeignIdError` (A25), `CompletenessError` (A16), `UntrackedWriteError` (A12.7a) |
 | domain | `ag/generalization/errors.py` (importable by `helpers/` and `operations/` alike) | `DomainError(AgError)` | `DataContractError` (an operation's assumption about the data failed: `_node_id`'s "feature_id must be LONG"); nothing else until an operation needs it |

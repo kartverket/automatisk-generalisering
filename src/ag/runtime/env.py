@@ -101,7 +101,7 @@ class ObjectStoreSettings:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Settings:
     """What a run is configured by, read once at the entry and passed on. `object_store`
-    is None when no store is configured, which a local run needs not be."""
+    is None when no store is configured, as in a local run."""
 
     scratch_root: str
     keep_scratch: bool
