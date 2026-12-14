@@ -1046,8 +1046,11 @@ Then T2.7, T2.5, `normalize_layer_name`, `copy`, `map_fields` (the B9(d) case), 
 
 **Task D: the object-store `ArchiveClient`, `adapters/storage/s3.py`.**
 **Starts when the store settings and `StorageError` have merged and `minio` is in
-`pyproject.toml` and `uv.lock`.** What follows is settled, each with its reason; a change to
-any settled item goes back to the architect.
+`pyproject.toml` and `uv.lock`.** Read `docs/contributing/adding-an-adapter.md` first; this
+task is its first use, and the review of this task is the review of the guide. When this
+task lands, the router is recorded in ADR-0018 AR-D25 and the same-failure-same-class rule
+in the Why of `src/ag/ports/errors.py`. What follows is settled, each with its reason; a
+change to any settled item goes back to the architect.
 - Settings. Four variables in `runtime/env.py`: endpoint, access key, secret key and the
   secure flag, read all or none; none means no store, since the local runner needs none, and
   some means a `SettingsError` naming the missing variables, since a half-configured
@@ -1147,6 +1150,7 @@ needs it.
 | `docs/architecture/errors.md` | the taxonomy of §6, the raise/warn/log rules, what every error carries | 1a (with the error modules), completed 1c |
 | `docs/architecture/lineage.md` | short: the seam in one page (parents at the port, ids above it, edges at the boundary), pointing at the ADRs and the `lineage/` docstrings | 3 |
 | `docs/contributing/adding-a-port-method.md` | the guide (§4.5) | 1c |
+| `docs/contributing/adding-an-adapter.md` | the adapter guide: where an adapter lives and what it imports, how it conforms, what it raises, what it never does, how it is tested, how it reaches a run; it links to the sources and restates nothing. Task D (§3.1) is its first use and the review of Task D is the review of the guide | 1c |
 | `docs/contributing/toolchain.md` | uv as the environment and tool manager: installing it, `uv sync --extra dev`, `uv.lock`, hooks through uv, the three environments (A27) | 0 |
 | `docs/contributing/python-version.md` | the Python target and how to raise the floor (§4.7) | 0 |
 | `docs/contributing/testing.md` | the layers of §5, markers, what runs where (the four buckets from the platform decision) | 0, updated 1c and 5 |

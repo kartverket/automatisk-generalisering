@@ -33,6 +33,12 @@ Please read our [docstring documentation](docstring.md)
 - The author is responsible for writing the PR summary.
 - Delete inactive feature branches.
 
+### 6. Adding an adapter
+
+- One class carrying one port over one library or service; see
+  [adding an adapter](adding-an-adapter.md) for where it lives, what it raises, how it is
+  tested and how it reaches a run.
+
 ---
 ### Navigation
 
