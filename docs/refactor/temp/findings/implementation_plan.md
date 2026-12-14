@@ -850,9 +850,13 @@ small. The risk that partitioning is wrong is measured by the legacy track (T1.4
   (transfer directories per index and per attempt, the hard-linked marker, fan-in's selection
   by marker), copied as directories with no pack or unpack between Jobs, and
   `stage_down`/`stage_up` with pack and unpack after handle release at the stage boundary only;
+  the scratch dump keyed by the attempt id, since `scratch_dump_location` holds no attempt
+  and the pod stem is role plus partition index, so a retried pod's dump would otherwise
+  overwrite an earlier one entry by entry and mix attempts (Task D, §3.1);
   `core/planning.py`'s `build_run_plan`, with no environment on the plan or its stages, and
   `selection.check_upstream_available`.
-- Composition order in `pod_entry.py`: the S3 client's module is imported before
+- Composition in `pod_entry.py` and the local runner: the router (Task D, §3.1); in
+  `pod_entry` the router's module, and with it the S3 client's module, is imported before
   `open_session`, because ArcPy's import loads an expat the MinIO client cannot use (legacy
   `pvc_fan_in.py` lines 6 to 10; evidence `slice_1c_stage_entry_evidence.md`).
 - The dispatch adapters behind `ClusterClient` (ADR-0018 AR-D26): local processes first, then
@@ -1041,40 +1045,86 @@ Then T2.7, T2.5, `normalize_layer_name`, `copy`, `map_fields` (the B9(d) case), 
 `networkx` adapter, then the remaining `MANY + MINT` methods.
 
 **Task D: the object-store `ArchiveClient`, `adapters/storage/s3.py`.**
-**Starts when every one of these has merged or been decided; until then it cannot be written
-or tested.** (1) `minio` added to `pyproject.toml` and `uv.lock`: the architect's, since no
-agent adds a dependency. (2) The store's settings in `runtime/env.py` (§7.1): endpoint, access
-key and secret key as typed fields of `Settings`, and how the credentials reach the pod;
-`env.py` is the only environment reader and §3 gives settings to the architect. (3) How a store
-client is tested, since no test today reaches a network service and neither the sandbox nor CI
-can: a fake store in-process, a store container in CI, or a run in the image against a test
-endpoint the architect runs. A store test in the image runs in its own process, or imports
-`minio` before anything imports the engine, because the engine's import loads an expat the
-MinIO client cannot use (the slice 5 bullet on composition order, §2.2). (4) Files only, or
-trees by key prefix. ADR-0018 AR-R11 packs one object per transfer directory before the stage
-boundary, but two callers hand the port directories: `staging/transfer.py`'s `dump_scratch`
-uploads every entry of the scratch root, workspaces among them, and ADR-0018 AR-D18 sends
-archived logs through the port. The lift source handles trees by key prefix. A files-only
-client means no `s3://` location may be given to the dump or to the logs; the port docstring
-says which. (5) The `PortError` member a MinIO exception is wrapped in, so no `minio`
-exception escapes the adapter.
-Files: `src/ag/adapters/storage/s3.py`, `tests/unit/adapters/storage/test_s3.py` or the
-conformance module (3) decides, break-once cases under `tools/break_once/cases/`, and the
-narrowing of `.importlinter` row 8's ignore line from `ag.adapters.** -> minio` to
-`ag.adapters.storage.s3 -> minio` with its break-once case; the case files and `.importlinter`
-are explicit requests. Lift source
-`temp_skip_folder/core/infrastructure/archive/scality_client.py`: the `fput_object`,
-`fget_object` and `list_objects` calls carry; the `DataRef` read/write, the local fallback and
-the `/tmp` defaults do not. Stays the architect's: the dependency, the settings and credential
-path, the store itself, and composing the client into `pod_entry` behind the Location form
-with the S3 module imported before `open_session` (slice 5, §2.2).
-Acceptance against the `ArchiveClient` contract: upload then download of a file at an
-`s3://bucket/key` location round-trips byte for byte, and of a tree if (4) allows trees;
-upload to an existing key replaces it; download of a missing key, and a location without the
-`s3://` scheme, are `PortContractError`; a store failure arrives as the member (5) names;
-row 8 holds with the narrowed line. One to two days once (1) to (5) hold.
-The architect may hand this task off, possibly together with setting up the object store;
-what that bundle covers is not yet stated.
+**Starts when the store settings and `StorageError` have merged and `minio` is in
+`pyproject.toml` and `uv.lock`.** What follows is settled, each with its reason; a change to
+any settled item goes back to the architect.
+- Settings. Four variables in `runtime/env.py`: endpoint, access key, secret key and the
+  secure flag, read all or none; none means no store, since the local runner needs none, and
+  some means a `SettingsError` naming the missing variables, since a half-configured
+  deployment should fail at the entry. Both keys are hidden from the record's repr and never
+  echoed in a message. The composition root passes the values to the adapter's constructor;
+  the adapter never imports `ag.runtime` (import row 1) and never reads the environment
+  (`runtime/env.py` is the one reader, `tools/scan_sources.py`).
+- Dependency. `minio==7.2.20`, imported only by `adapters/storage/s3.py`; `.importlinter`
+  row 8's ignore line narrows from `ag.adapters.** -> minio` to that module, with its
+  break-once case. A production image for `ag` installs from the same `uv export` as the
+  image test run (`docs/contributing/testing.md`), not from `requirements.txt`.
+- Locations. `s3://bucket/key`, the bucket from the location, because `core/locations.py`
+  builds every remote path from a root string and a bucket setting would be a second place
+  a prefix lives. Any other location is `PortContractError`.
+- Packing. A file is one object. A directory is one standard-library tar object, marked in
+  object metadata so that `download` knows to unpack it, extracted with `filter="data"`.
+  Packing happens at the stage boundary and never per hop (ADR-0021 ST-D26, ADR-0018
+  AR-R11); the port's callers hand it files and directories alike and do not know.
+- Errors. A store or transport failure leaves as `StorageError`, exit code 7, with the
+  operation and the store's message in the context; no `minio` exception escapes (ADR-0018
+  AR-D23). Its own class because its recovery differs: the pod failure policy retries a
+  transport failure through its exit code where an engine failure fails fast. Upload to an
+  existing key replaces it; download of a missing key is `PortContractError`. The
+  filesystem client today lets `OSError` from its copy escape (`_copy` in
+  `adapters/storage/filesystem.py`); this change wraps it as `StorageError` with the
+  original as the cause, so both clients deliver a transport failure alike and the shared
+  case covers both. Known cost: a permanent failure such as permission denied is retried
+  to the backoff limit, as an S3 auth failure is; a full volume is T3.8's free-space wait,
+  ahead of the copy.
+- Scratch dump. The dump location is keyed by the attempt id ADR-0021 ST-D26 gives an
+  attempt (`pod/<i>/<attempt>/`): today `scratch_dump_location` holds no attempt and the
+  pod stem is role plus partition index, so a retried pod's dump overwrites an earlier one
+  entry by entry and can mix attempts, since an upload never deletes. Keyed by attempt, a
+  dump is unique without a clock and ties to that attempt's directory on the volume. The
+  attempt id comes into being in the slice 5 transfer-tree work (the §2.2 slice 5 bullet on
+  `staging/transfer.py`, ADR-0021 ST-D26), which owns one definition for both uses and the
+  change to `scratch_dump_location` and `dump_scratch`; the S3 adapter needs nothing from
+  it. The policy stays always-on by default, with retention on the store's side (T3.8).
+- Tests. Shared conformance cases over the filesystem client and over the S3 adapter, the
+  S3 adapter over an in-process fake of the `minio` calls it uses (ADR-0018 AR-D16). No
+  network test in CI, since neither the sandbox nor CI reaches a store. The real-store run
+  is the architect's, against a Scality test endpoint (B35 defers the endpoint to the first
+  write test); its marker lands with that run.
+- Composition. A routing `ArchiveClient` in `adapters/storage/` sends an `s3://` location to
+  the S3 client and any other location to the filesystem client, which serves the transfer
+  volume. Both `pod_entry` and the local runner compose it, so one code path runs locally
+  and on SKIP (ADR-0018 AR-5) and a developer can point a local run at a test bucket. The
+  `s3://` scheme is declared once, as a constant in `adapters/storage/s3.py`, and the router
+  and the entry check reference it. An entry whose storage roots include an `s3://` root
+  while `object_store` is None fails at the entry with a `SettingsError`, not at the first
+  upload. `runtime/compose.py` is not the home: it is the one composition of a toolbox from
+  port instances, and `ArchiveClient` is not in its `PortSet`. In `pod_entry` the router's
+  module, and with it the S3 module, is imported before `open_session`, because ArcPy's
+  import loads an expat the MinIO client cannot use (`slice_1c_stage_entry_evidence.md`);
+  the local runner does not open ArcPy, so the order does not bind there. Built in this
+  task's change under the architect's review.
+What the adapter delivers, per component: to `pod_entry`, a client constructed from the four
+values and importable with no engine import; to the local runner, the same router; to
+`staging/transfer.py`'s `dump_scratch`, upload of a file or a directory at an `s3://`
+location; to the stage boundary (`stage_down`, `stage_up`, fan-in), download that unpacks
+and upload that packs a transfer directory to and from pod-local disk; to archived logs
+(ADR-0018 AR-D18), upload of log files; to the entry's exit-code mapping, `StorageError` as
+the one class a store failure arrives as; to the conformance suite, the shared
+`ArchiveClient` cases passing on both clients.
+Files: `src/ag/adapters/storage/s3.py`, the router module under `src/ag/adapters/storage/`,
+`src/ag/adapters/storage/filesystem.py` (the `OSError` wrap), `src/ag/runtime/pod_entry.py`,
+`src/ag/runtime/local.py`, the conformance module, break-once cases under
+`tools/break_once/cases/`, and the `.importlinter` row 8 line; the case files and
+`.importlinter` are explicit requests. Lift source
+`temp_skip_folder/core/infrastructure/archive/scality_client.py`: the calls the adapter
+needs carry; the `DataRef` read/write, the local fallback and the `/tmp` defaults do not.
+Acceptance: upload then download of a file and of a directory at an `s3://bucket/key`
+location round-trips byte for byte; upload to an existing key replaces it; download of a
+missing key, and a location without the `s3://` scheme, are `PortContractError`; a store
+failure arrives as `StorageError` on both clients; row 8 holds with the narrowed line;
+`pod_entry` imports the router's module before `open_session`; the local runner composes
+the same router. One to two days.
 
 ---
 
@@ -1424,7 +1474,7 @@ docstring says so.
 | layer | module | base | members |
 |---|---|---|---|
 | core | `ag/core/errors.py` | `AgError(Exception)` with an `ErrorContext` | `ErrorContext`; `InjectionError` (a value the runtime should have supplied never was: the `INJECTED` and `NOT_INJECTED` sentinels and an unmaterialised handle raise it from `core/` and `ports/`, so it cannot live in `runtime/`); import-time declaration errors stay `TypeError`/`ValueError` as the template raises them, because they fire while a module is being imported and a project base class buys nothing there |
-| port | `ag/ports/errors.py` | `PortError(AgError)`: what a caller can see from a port call | `EmptyGeometryError`, `UnmatchedInputError`, `ParentsUnavailableError` (all T2.4 / A14.1), `EngineError` (a wrapped vendor exception; the context carries `tool` and `tool_messages`, the message names the engine), `PortContractError` (a caller broke a stated precondition: key in `fields` for `update_rows`, `lineage_id` as a statistic source, an `output` handle equal to the `input`) |
+| port | `ag/ports/errors.py` | `PortError(AgError)`: what a caller can see from a port call | `EmptyGeometryError`, `UnmatchedInputError`, `ParentsUnavailableError` (all T2.4 / A14.1), `EngineError` (a wrapped vendor exception; the context carries `tool` and `tool_messages`, the message names the engine), `PortContractError` (a caller broke a stated precondition: key in `fields` for `update_rows`, `lineage_id` as a statistic source, an `output` handle equal to the `input`), `StorageError` (a store or transport failure in a storage adapter; the context carries the operation and the store's message) |
 | adapter | `ag/adapters/errors.py` | `AdapterDefectError(AgError)`: the adapter itself is wrong, never a data condition. A **sibling** of `PortError`, not a subclass: code that handles `PortError` must never swallow a defect in the adapter | `LocatorContractError` (a cross-key pair from a locator), `CapabilityError` (a method called that the record says is unsupported, other than parents) |
 | lineage | `ag/lineage/errors.py` | `LineageError(AgError)` | `LineageFieldError` (B10: column absent, duplicate, wrong type; A11.12: null on `CARRY`), `DesignCeilingError`, `ResourceCeilingError` (A11.4a, two types because the fixes differ), `ParentsOnUnbearingSubjectError` (A11.15 d), `ForeignIdError` (A25), `CompletenessError` (A16), `UntrackedWriteError` (A12.7a) |
 | domain | `ag/generalization/errors.py` (importable by `helpers/` and `operations/` alike) | `DomainError(AgError)` | `DataContractError` (an operation's assumption about the data failed: `_node_id`'s "feature_id must be LONG"); nothing else until an operation needs it |
@@ -1436,7 +1486,7 @@ template and what it becomes; the template has no error module of its own.
 
 Seven modules, one base each, about sixteen leaf types. Adding a port method adds none of them:
 its failure modes are `EngineError` (the tool failed), `PortContractError` (the caller broke the
-docstring), or one of the three parents errors. A new exception type is justified only by a new
+docstring), `StorageError` (the store failed), or one of the three parents errors. A new exception type is justified only by a new
 *recovery*: a caller that would catch it differently from its siblings.
 
 ### 6.2 What every error carries
@@ -1464,7 +1514,7 @@ partitioned run's failure record (slice 5) is the serialised context plus `parti
 
 Callers: an operation catches nothing. `run_operations` catches `AgError` to annotate, dump
 scratch, write the failure record and re-raise. The local runner and the pod entry point turn the
-class into an exit code (contract 2, engine 3, lineage 4, runtime 5, adapter defect 6) so the orchestrator can
+class into an exit code (contract 2, engine 3, lineage 4, runtime 5, adapter defect 6, storage 7) so the orchestrator can
 apply `podFailurePolicy` without parsing text.
 
 ### 6.4 Engine exceptions never escape an adapter

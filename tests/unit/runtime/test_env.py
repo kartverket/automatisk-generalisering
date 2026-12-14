@@ -1,10 +1,12 @@
 """`read_settings` and the typed parsers: overrides win, every field is parsed, a flag is
-`true` or `false` in any case and nothing else, and a log level is a name `logging` knows.
+`true` or `false` in any case and nothing else, a log level is a name `logging` knows, and
+the store's variables are read all or none with no credential in a repr or a message.
 """
 
 from __future__ import annotations
 
 import logging
+from itertools import combinations
 
 import pytest
 
@@ -19,7 +21,25 @@ COMPLETE = {
     env.RUN_SCRATCH_ROOT: "/run_scratch",
 }
 
-NAMES = (*COMPLETE, env.LOG_LEVEL)
+STORE = {
+    env.OBJECT_STORE_ENDPOINT: "store.example:9000",
+    env.OBJECT_STORE_ACCESS_KEY: "the-access-key",
+    env.OBJECT_STORE_SECRET_KEY: "the-secret-key",
+    env.OBJECT_STORE_SECURE: "true",
+}
+
+NAMES = (*COMPLETE, env.LOG_LEVEL, *STORE)
+
+PARTIAL = [
+    frozenset(present)
+    for size in range(1, len(STORE))
+    for present in combinations(sorted(STORE), size)
+]
+"""Every subset of the store's variables that is neither empty nor complete."""
+
+
+def _present_ids(present: frozenset[str]) -> str:
+    return "+".join(sorted(name.removeprefix("AG_OBJECT_STORE_") for name in present))
 
 
 @pytest.fixture(autouse=True)
@@ -37,6 +57,54 @@ def test_every_field_is_read_through_its_parser() -> None:
     assert settings.run_id == "run_7"
     assert settings.roots.payloads == "/payloads"
     assert settings.roots.run_scratch == "/run_scratch"
+    assert settings.object_store is None
+
+
+def test_the_store_is_read_when_every_variable_is_set() -> None:
+    settings = env.read_settings({**COMPLETE, **STORE})
+
+    assert settings.object_store == env.ObjectStoreSettings(
+        endpoint="store.example:9000",
+        access_key="the-access-key",
+        secret_key="the-secret-key",
+        secure=True,
+    )
+
+
+def test_the_keys_are_absent_from_the_repr() -> None:
+    settings = env.read_settings({**COMPLETE, **STORE})
+
+    shown = repr(settings)
+    assert "store.example:9000" in shown
+    assert "the-access-key" not in shown
+    assert "the-secret-key" not in shown
+
+
+@pytest.mark.parametrize("present", PARTIAL, ids=_present_ids)
+def test_a_partial_store_is_refused_naming_the_missing_variables(
+    present: frozenset[str],
+) -> None:
+    values = {**COMPLETE, **{name: STORE[name] for name in present}}
+
+    with pytest.raises(SettingsError, match="or by none") as caught:
+        env.read_settings(values)
+
+    message = str(caught.value)
+    for name in STORE:
+        assert (name in message.split(";")[0]) is (name not in present)
+    for value in STORE.values():
+        assert value not in message
+
+
+def test_a_store_flag_in_another_spelling_is_refused() -> None:
+    values = {**COMPLETE, **STORE, env.OBJECT_STORE_SECURE: "yes"}
+
+    with pytest.raises(
+        SettingsError, match=f"{env.OBJECT_STORE_SECURE}='yes'"
+    ) as caught:
+        env.read_settings(values)
+
+    assert "the-secret-key" not in str(caught.value)
 
 
 def test_an_override_wins_over_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:

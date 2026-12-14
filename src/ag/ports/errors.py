@@ -1,12 +1,14 @@
 """What a caller can see go wrong in a port call.
 
 What: `PortError`, the base of every error a port method raises on purpose, and its
-members: the three parents conditions, the wrapped engine failure, and the broken
-precondition.
+members: the three parents conditions, the wrapped engine failure, the wrapped storage
+failure, and the broken precondition.
 
 Why: adding a port method adds none of these. Its failure modes are an engine failure, a
-caller breaking the docstring, or one of the parents conditions; a new type is justified
-only by a new recovery, a caller that would catch it differently from its siblings. An
+storage failure, a caller breaking the docstring, or one of the parents conditions; a new
+type is justified only by a new recovery, a caller that would catch it differently from
+its siblings, which is why a storage failure has its own: a transport failure is retried
+where an engine failure fails fast (ADR-0018 AR-D23). An
 adapter's own defect is a sibling of this base elsewhere, never a subclass, so code that
 handles a port condition can never swallow a bug in the adapter.
 """
@@ -43,3 +45,8 @@ class EngineError(PortError):
 
 class PortContractError(PortError):
     """The caller broke a precondition the method's docstring states."""
+
+
+class StorageError(PortError):
+    """Storage transport failed. The operation and the store's message are in the
+    context."""
