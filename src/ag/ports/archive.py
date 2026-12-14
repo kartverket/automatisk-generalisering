@@ -1,8 +1,9 @@
 """The `ArchiveClient` Protocol: storage transport, one local path at a time.
 
 What: `upload` moves what is at a local path to a location; `download` the reverse. A
-local path is a `str`, a file or a directory; what a location is, a directory on a volume
-or an object in a store, is the adapter's.
+local path is a `str`, a file or a directory on every adapter; what a location is, a
+directory on a volume or an object in a store, and how a directory is stored at one, is
+the adapter's (ADR-0021 ST-D26).
 
 Why: the system writes to a filesystem for local runs and the transfer volume and to an
 object store for stage inputs and outputs, so the second implementation exists and this

@@ -10,7 +10,7 @@ name = "ag"
 version = "0.0.0"
 description = "Cartographic generalization behind a port and adapter boundary."
 requires-python = ">=3.13"
-dependencies = []
+dependencies = ["minio==7.2.20"]
 
 # The one place tool versions are stated. Every hook in .pre-commit-config.yaml runs its
 # tool through `uv run --locked --extra dev`, and CI does the same, so nothing else pins a

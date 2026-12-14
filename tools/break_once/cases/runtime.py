@@ -262,6 +262,34 @@ CASES: tuple[Case, ...] = (
         ),
     ),
     Case(
+        "R23",
+        "a partial store configuration accepted",
+        ENV,
+        (
+            (
+                "    if missing:\n        raise SettingsError(\n",
+                "    if False:\n        raise SettingsError(\n",
+            ),
+        ),
+        tests_in(
+            T_ENV,
+            "test_a_partial_store_is_refused_naming_the_missing_variables[ENDPOINT]",
+            "test_a_partial_store_is_refused_naming_the_missing_variables[ENDPOINT+SECURE]",
+        ),
+    ),
+    Case(
+        "R24",
+        "the secret key shown in the repr",
+        ENV,
+        (
+            (
+                "    secret_key: str = field(repr=False)\n",
+                "    secret_key: str\n",
+            ),
+        ),
+        tests_in(T_ENV, "test_the_keys_are_absent_from_the_repr"),
+    ),
+    Case(
         "R21",
         "the module name checked only after the import",
         STAGE_REF,
