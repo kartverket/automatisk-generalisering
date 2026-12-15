@@ -4141,31 +4141,8 @@ if __name__ == "__main__":
     )
     """
 
-    GDB_PATH = r"C:\temp\temp_download\output_index.gdb"
-    """
-    for index in range(33):
-        if index == 1:
-            continue
-        gdb = GDB_PATH.replace("index", str(index))
-        roads_fc = gdb + "\\data_preparation___road_final_output___n100_road"
-        points_fc = gdb + "\\ramps___potential_points___n100_road"
-        output_points = f"{Road_N100.ramps__final_points__n100_road.value}_{index}"
-
-        main_part_2(
-            input_roads_fc=roads_fc,  # Road_N100.data_preparation___road_final_output___n100_road.value,
-            input_points_fc=points_fc,  # Road_N100.ramps__potential_points__n100_road.value,
-            output_points_fc=output_points,
-        )
-        print(f"processed {index}")
-    """
-    index = 4
-    gdb = GDB_PATH.replace("index", str(index))
-    roads_fc = gdb + "\\data_preparation___road_final_output___n100_road"
-    points_fc = gdb + "\\ramps___potential_points___n100_road"
-    output_points = f"{Road_N100.ramps__final_points__n100_road.value}_{index}"
-
     main_part_2(
-        input_roads_fc=roads_fc,
-        input_points_fc=points_fc,
-        output_points_fc=f"{Road_N100.ramps__final_points__n100_road.value}_{index}",
+        input_roads_fc=Road_N100.data_preparation___road_final_output___n100_road.value,
+        input_points_fc=Road_N100.ramps__potential_points__n100_road.value,
+        output_points_fc=Road_N100.ramps__final_points__n100_road.value,
     )
