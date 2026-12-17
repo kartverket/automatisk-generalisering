@@ -294,7 +294,8 @@ right would let a case pass on it and say nothing about the engine.
   [`tests/conformance/cells.py`](../../tests/conformance/cells.py): a `CarryCall` with the
   seeded case, the positions the output keeps and the call that drives the method; a
   `MintCall` with the case, the expected parentage as child counts per position, the
-  positions the non-dense seeding drops, and the call. Both take `keeps_fields`, false
+  positions the non-dense seeding drops, which must leave a gap in the kept positions
+  since the engine deletes in place, and the call. Both take `keeps_fields`, false
   only for a method that exists to change fields. The shared cases in
   `test_cells.py` then run for the method on every adapter. The completeness check in
   `tests/static/test_cell_registry.py` fails until the entry exists, and fails again if
@@ -339,8 +340,8 @@ Three static checks hold the declaration to what uses it:
 
 - `tests/static/test_row_shape.py`: every `Out` has a row and every row names an `Out`,
   over every Protocol under `ag.ports`.
-- `tests/static/test_cell_registry.py`: every declared cell is registered and every entry
-  declares its cell.
+- `tests/static/test_cell_registry.py`: every declared cell is registered, every entry
+  declares its cell, and every `MINT` entry's non-dense drop leaves a gap.
 - `tests/static/test_fixture_ignores.py`: the example pipelines under
   `tests/fixtures/example_pipelines/` call methods the ports do not declare yet, each call
   carrying a `pyright: ignore` mark, and the marks must equal the undeclared calls

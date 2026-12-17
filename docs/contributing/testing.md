@@ -100,8 +100,9 @@ Two kinds of case live there:
   without parents, and is refused with `ParentsUnavailableError` by an adapter whose
   capability record omits it. `ONE + MINT` and `FOREIGN` are legal cells with no method
   yet; their entry types and cases arrive with the first. `tests/static/test_cell_registry.py`
-  fails when a method declares a cell and has no entry, or an entry names a cell its
-  method does not declare.
+  fails when a method declares a cell and has no entry, an entry names a cell its
+  method does not declare, or a `MINT` entry's non-dense drop leaves the kept positions
+  dense, which the fake's seeding cannot show and the engine's in-place deletion does.
 - **The method's own cases**, in the port's module: what is specific to one method, such
   as each child's geometry under `explode_multipart` or the predicate rules under
   `select`.

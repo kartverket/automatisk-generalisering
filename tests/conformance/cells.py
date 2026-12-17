@@ -80,7 +80,10 @@ class MintCall:
     children: Mapping[int, int]
     """The expected parentage: input position to the number of children it gets."""
     drop: frozenset[int]
-    """The positions the non-dense seeding removes; at least one row must remain."""
+    """The positions the non-dense seeding removes. At least one row must remain, and
+    the kept positions must not be 1 to n: the engine deletes in place and keeps the
+    other rows' indices, so only a drop that leaves a gap makes the input non-dense.
+    `tests/static/test_cell_registry.py` holds every entry to this."""
     run: MintRun
     keeps_fields: bool = True
     """As `CarryCall.keeps_fields`."""
@@ -128,7 +131,7 @@ MINT: Mapping[PortMethod, tuple[MintCall, ...]] = {
         MintCall(
             case=multipoints,
             children=_child_counts(multipoints_children()),
-            drop=frozenset({2}),
+            drop=frozenset({1}),
             run=_explode,
         ),
     ),

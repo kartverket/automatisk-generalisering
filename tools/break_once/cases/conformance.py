@@ -1,7 +1,8 @@
 """Cases for the cell registry: `tests/static/test_cell_registry.py` holds
 `tests/conformance/cells.py` to the port surface both ways, so each way they can part is
-broken once here: a `CARRY` method with no entry, a `MINT` method with no entry, and an
-entry for a cell the method does not declare.
+broken once here: a `CARRY` method with no entry, a `MINT` method with no entry, an
+entry for a cell the method does not declare, and a `MINT` entry whose non-dense drop
+leaves the kept positions dense.
 """
 
 from __future__ import annotations
@@ -27,11 +28,17 @@ EXPLODE_ENTRY = (
     "        MintCall(\n"
     "            case=multipoints,\n"
     "            children=_child_counts(multipoints_children()),\n"
-    "            drop=frozenset({2}),\n"
+    "            drop=frozenset({1}),\n"
     "            run=_explode,\n"
     "        ),\n"
     "    ),\n"
 )
+MULTIPOINTS_DROP = (
+    "            case=multipoints,\n"
+    "            children=_child_counts(multipoints_children()),\n"
+    "            drop=frozenset({1}),\n"
+)
+DENSE_DROP = MULTIPOINTS_DROP.replace("frozenset({1})", "frozenset({2})")
 MINT_HEAD = "MINT: Mapping[PortMethod, tuple[MintCall, ...]] = {\n"
 STALE_SELECT = (
     "    GeometryOps.select: (\n"
@@ -60,6 +67,13 @@ CASES: tuple[Case, ...] = (
         CELLS,
         ((MINT_HEAD, MINT_HEAD + STALE_SELECT),),
         tests_in(T_REGISTRY, "test_rule_holds[no-stale-entry]"),
+    ),
+    Case(
+        "C4",
+        "a MINT entry whose drop of the last position leaves the kept positions dense",
+        CELLS,
+        ((MULTIPOINTS_DROP, DENSE_DROP),),
+        tests_in(T_REGISTRY, "test_rule_holds[non-dense-drop-leaves-a-gap]"),
     ),
 )
 

@@ -5,12 +5,15 @@ registered in `tests/conformance/cells.py` for that cell's ids axis, so the shar
 run for it; and every registered method declares the axis it is registered under, so a
 stale or misplaced entry fails as loudly as a missing one. `FOREIGN` is covered by the
 first rule with no method on the surface yet; the first such method fails it until it
-is registered.
+is registered. And every `MINT` entry's non-dense drop leaves a gap in the kept
+positions, since an engine that deletes in place keeps the other rows' indices and a
+drop of the trailing positions hands the positions back as indices.
 
 Why: a port method that passes review without its shared cases is the gap the registry
 exists to close, and a registry only checked one way lets an entry outlive the method or
-the cell it was written for. Each rule is broken once in
-`tools/break_once/cases/conformance.py`.
+the cell it was written for. The drop rule runs here because the fake's non-dense
+seeding shifts every index and so cannot show a dense drop; only the engine could, and
+it did once. Each rule is broken once in `tools/break_once/cases/conformance.py`.
 """
 
 from __future__ import annotations
@@ -25,7 +28,7 @@ from ag.ports.row_shape import Ids, declared_rows
 from tests.conformance import cells
 from tests.support.ports import port_protocols
 
-RULES = ("every-cell-registered", "no-stale-entry")
+RULES = ("every-cell-registered", "no-stale-entry", "non-dense-drop-leaves-a-gap")
 
 
 def declared_cells() -> dict[PortMethod, set[Ids]]:
@@ -66,9 +69,24 @@ def no_stale_entry() -> list[str]:
     return bad
 
 
+def non_dense_drop_leaves_a_gap() -> list[str]:
+    bad: list[str] = []
+    for method, calls in cells.MINT.items():
+        for call in calls:
+            case = call.case()
+            kept = [p for p in range(1, len(case.rows) + 1) if p not in call.drop]
+            if not kept or kept == list(range(1, len(kept) + 1)):
+                bad.append(
+                    f"{method.__qualname__} on {case.name}: drop={sorted(call.drop)} "
+                    f"keeps positions {kept}, which an in-place deletion leaves dense"
+                )
+    return bad
+
+
 CHECKS = {
     "every-cell-registered": every_cell_registered,
     "no-stale-entry": no_stale_entry,
+    "non-dense-drop-leaves-a-gap": non_dense_drop_leaves_a_gap,
 }
 
 
