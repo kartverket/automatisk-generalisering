@@ -355,15 +355,19 @@ lands with the surface. Until then the row lookup in section 2 is by hand.
 
 ## 12. Methods whose contract is not settled yet
 
-Raise these with the team before starting, each for its reason:
+Raise these with the team before starting:
 
 - any method that would carry `Mutates`: it has no declaration form, and the surface
   check fails closed on it;
 - `dissolve`, and every other `GROUP + MINT` method: the registry has no entry type shaped
   as groups, so the method cannot register until one is written;
-- the write and schema methods, `write_table`, `join_field`, `add_field`,
-  `describe_fields` and a native index accessor, and extensions of `select` and
-  `update_rows`: they are tied to the lineage work above the port;
+- the mutators `add_field`, `join_field`, `update_rows`, `delete_fields` and
+  `calculate_field`: which parameter names the fields a mutator writes is not decided,
+  and for `calculate_field` neither is the expression language;
+- `write_table`, `describe_fields` and the native index accessor: they enter with the
+  lineage id map, each with a declaration that work decides, the call-site ids
+  declaration for `write_table` and join-key addressability for the accessor;
+- extensions of `select`;
 - anything that needs a change to `.importlinter`, `pyproject.toml` or `uv.lock`: that is
   a project decision, not a method's.
 
@@ -382,10 +386,11 @@ Anything else the reviewer has to ask is a bug in this page.
 
 ## Before opening the pull request
 
-The full check in [testing and checks](testing.md) is green. It covers the row, the
-markers, the registry, the capability record and the fixture ignore marks. Three things it
-cannot see:
+The full check in [testing and checks](testing.md) is green. It covers the markers, the
+registry, the capability record and the fixture ignore marks. Four things it cannot see:
 
+- The declared row matches the method's row in the design record's table, because that
+  comparison is by hand until the two-way check in section 11 lands.
 - A new guard has a break-once case, because the preflight checks only that the existing
   cases still match their source.
 - The ArcPy parametrisation is prepared and run in the image, because CI has no engine.
