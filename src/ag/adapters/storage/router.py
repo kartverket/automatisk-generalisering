@@ -1,4 +1,13 @@
-"""`StorageRouter`: routes finished archive locations to their storage adapters."""
+"""`StorageRouter`: `ArchiveClient` over filesystem and object-store adapters.
+
+What: routes S3 locations to the object store and all others to the filesystem.
+
+How: the object-store client is optional at composition; an S3 location without one
+raises a contextual `StorageError`.
+
+Why: local runs use the filesystem while stage inputs and outputs use the object store
+(ADR-0021 ST-D26).
+"""
 
 from __future__ import annotations
 
@@ -16,6 +25,7 @@ class StorageRouter:
     """Routes S3 locations to the object store and all others to the filesystem."""
 
     def __init__(self, *, s3: ArchiveClient | None = None) -> None:
+        """Sets up filesystem routing and the optional client for S3 locations."""
         self._s3 = s3
         self._filesystem = FilesystemArchiveClient()
 
@@ -32,6 +42,7 @@ class StorageRouter:
         )
 
     def _client_for(self, location: Location, *, method: str) -> ArchiveClient:
+        """Selects the adapter, raising `StorageError` if S3 has no composed client."""
         if not location.startswith(S3_SCHEME):
             return self._filesystem
         if self._s3 is None:
