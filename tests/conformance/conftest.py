@@ -26,17 +26,21 @@ import os
 from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Callable, Protocol
 
 import pytest
 
+import ag.adapters.storage.s3 as s3_adapter
 from ag.adapters.fakes.memory import capabilities as memory_capabilities
 from ag.adapters.fakes.memory.geometry_ops import MemoryGeometryOps
 from ag.adapters.fakes.memory.store import MemoryStore
 from ag.adapters.fakes.memory.table_ops import MemoryTableOps
 from ag.adapters.fakes.memory.table_ops.catalog import WORKSPACE_TOOL
+from ag.adapters.storage.filesystem import FilesystemArchiveClient
+from ag.adapters.storage.s3 import S3ArchiveClient
 from ag.core.handles import ScratchHandle
-from ag.core.types import DataType
+from ag.core.types import DataType, Location
+from ag.ports.archive import ArchiveClient
 from ag.ports.capabilities import AdapterCapabilities
 from ag.ports.geometry_ops import GeometryOps
 from ag.ports.table_ops import Schema, TableOps
@@ -44,6 +48,15 @@ from ag.runtime.compose import PortSet
 from ag.runtime.local import memory_ports
 from tests.support import memory
 from tests.support.cases import DatasetCase, Seeded
+from tests.support.fake_minio import FakeMinio
+
+
+@dataclass(frozen=True)
+class ArchiveAdapter:
+    """An archive port instance and a location suitable for its storage system."""
+
+    client: ArchiveClient
+    location: Callable[[str], Location]
 
 
 class Adapter(Protocol):
@@ -232,3 +245,48 @@ def adapter(request: pytest.FixtureRequest, tmp_path: Path) -> Adapter:
     if request.param == "memory":
         return _Memory(store=MemoryStore())
     return _arcpy(tmp_path)
+
+
+@pytest.fixture(
+    params=[
+        pytest.param("filesystem", id="filesystem"),
+        pytest.param("s3", id="s3"),
+    ]
+)
+def archive_adapter(
+    request: pytest.FixtureRequest,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> ArchiveAdapter:
+    """The storage adapter under test, with a matching location builder."""
+    if request.param == "filesystem":
+
+        def filesystem_location(name: str) -> Location:
+            return str(tmp_path / name)
+
+        return ArchiveAdapter(
+            client=FilesystemArchiveClient(),
+            location=filesystem_location,
+        )
+
+    store = FakeMinio()
+
+    def create_client(
+        *, endpoint: str, access_key: str, secret_key: str, secure: bool
+    ) -> FakeMinio:
+        return store
+
+    monkeypatch.setattr(s3_adapter, "Minio", create_client)
+
+    def s3_location(name: str) -> Location:
+        return f"s3://conformance/{name}"
+
+    return ArchiveAdapter(
+        client=S3ArchiveClient(
+            endpoint="object-store.example:9000",
+            access_key="access-key",
+            secret_key="secret-key",
+            secure=True,
+        ),
+        location=s3_location,
+    )
