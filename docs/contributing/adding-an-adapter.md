@@ -68,7 +68,7 @@ AR-D23). Why: the cause, not the library, decides the caller's recovery.
   for a tool, `StorageError` for a store or transport. `StorageError` has its own class
   and its own exit code because its recovery differs: the pod failure policy retries a
   transport failure where an engine failure fails fast. The adapter raises the class; the
-  entries map it to the code.
+  exit-code mapping is the entries' and has not landed.
 - **The adapter's own defect** leaves as `AdapterDefectError`
   ([`src/ag/adapters/errors.py`](../../src/ag/adapters/errors.py)) or passes through
   unchanged. It is a sibling of `PortError`, never a subclass, so code that handles a port

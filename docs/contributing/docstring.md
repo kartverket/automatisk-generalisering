@@ -48,9 +48,12 @@ When type hints and descriptive naming already communicate the intent, these sec
 
 ### 5. Cite the decision, do not restate it
 
-A docstring cites the ADR id for a rule it relies on, at the end of the sentence the rule
-supports: `ADR-0017 RS-D5`. It does not restate the ADR's Direction, its alternatives or its
-argument, and it names no slice, task, A-id or temp document. The ADRs are in
+A docstring may cite the ADR id for a rule it relies on, at the end of the sentence the
+rule supports: `ADR-0017 RS-D5`. The citation is optional: a change is written, reviewed
+and merged without one, a missing citation is not a review finding, and citations are
+added later by whoever has the context. When one is given it is an ADR id, never a slice,
+task, A-id or temp document, and the docstring does not restate the ADR's Direction, its
+alternatives or its argument. The ADRs are in
 `docs/decisions/`. A module whose use is documented by a page under `docs/user_guide/` names
 that page once, in its module docstring, so a change to the module is read as a change to
 the page.

@@ -557,6 +557,10 @@ Still open under T2.13: the stage entry point's binding and the loose-file check
   through the port.
 - Docs: `docs/contributing/adding-a-port-method.md`, `docs/architecture/errors.md`,
   `docs/contributing/testing.md` (§4).
+- T4.11 (4), the fake's failure injection: `fail_on` on the `MemoryStore`, the fake-side
+  wrapper that turns an injected engine exception into `EngineError`, every fake method routed
+  through it, and the every-method engine-error case across the cell registry with its
+  break-once case; after the guide and before Task C.
 
 **Depends on.** 1b; the declarations work's lift of `core/data_objects.py` and `core/pipeline.py`
 (§3).
@@ -963,7 +967,7 @@ geometry-validation stream needs first.
 | 0 | running T0.1 and T0.6(a) in the image; the CI matrix and pre-commit wiring; `docs/README.md`, the CURRENT banners, the Python-floor page; moving the examples to fixtures | creating the tree; `.importlinter` against `project_tree.md` §6, each contract broken once |
 | 1a | **Task B**, once the declarations work merges: `check_stage_graph_acyclic` and `check_no_coarser_input`; T1.3 once T1.1 is in; the fake's `MemoryStore` once its interface is sketched | row shape, markers, errors, the three Protocol methods, the facade spike; the lift of the six core declaration modules (PR 9) |
 | 1b | the engine-neutral fixture builders in `tests/support/`; running the conformance run in the image and the timing run | the session and `run_tool`, the ArcPy adapter's first three methods |
-| 1c | `normalize_layer_name`; the filesystem `ArchiveClient`; the collision-key fix with its test | settings, compose, the local runner, the fixture stage, the guide. **Task C** starts when the guide exists |
+| 1c | `normalize_layer_name`; the filesystem `ArchiveClient`; the collision-key fix with its test | settings, compose, the local runner, the fixture stage, the guide, then T4.11 (4), the fake's failure injection, before Task C. **Task C** starts when the guide exists |
 | 2a | Path B's packed map with the block cache once the map interface is fixed; T2.5, T2.6, T2.7 (touch only `geometry.py`/`table_ops.py` docstrings and the value type) | minter, facade, capability record, the `lineage/` contract; T2.8's mutator declaration and key contract |
 | 2b | the 904-unmatched diagnostic; the proximity second pass; goldens on the image (T4.11 case 1b) | B17's closing wording in the docstring |
 | 3 | `observability/` (03-architecture §6 is a complete spec); T3.5's upload; the real-data K = 1 run and its report | session, sweeps, pipe, B10 |
@@ -1023,7 +1027,7 @@ that wait for it.
 **Starts after 1c, when the guide exists.** Files: `src/ag/ports/geometry_ops.py`,
 `src/ag/adapters/arcpy/geometry_ops/<group>.py`, `src/ag/adapters/fakes/memory/geometry_ops/<group>.py`
 (the group is the Protocol section the method is declared under), and
-`tests/conformance/test_geometry_ops_<group>.py`. In both adapters the group class gets the
+`tests/conformance/test_geometry_ops.py`, one module per port until about 300 lines. In both adapters the group class gets the
 method and nothing else; helpers are module-level functions (`project_tree.md` §3.2, §7).
 Following `docs/contributing/adding-a-port-method.md`: declare `buffer(*, input: In, output:
 Out, distance_m: float, end_cap: EndCap = ROUND, join_style: JoinStyle = ROUND) -> None` as
@@ -1032,7 +1036,8 @@ non-dissolving buffer and that `buffer_dissolve` is the GROUP + MINT twin (A5.6)
 `distance_m` is signed for polygons. ArcPy compiles to `PairwiseBuffer` with `dissolve_option`
 NONE through `session.run_tool`; the fake copies rows and marks geometry as buffered (it does not
 compute a buffer). Conformance: row count preserved; declared field types preserved through the
-tool, `lineage_id` BIGINT among them on a stamped fixture (T0.1 case 6 made permanent);
+tool, `lineage_id` BIGINT among them on a stamped fixture (T0.1 case 6 made permanent; waits for
+T0.1 case 6, since `FieldType` has no BIGINT);
 `native_index` of the input unchanged; negative distance on a polygon fixture does not raise;
 `EngineError` on a line input with a negative distance carries the tool name. Acceptance: the
 PR contains the row, the docstring, both adapters, the cases, and the T4.2 two-way check still
@@ -1146,7 +1151,7 @@ needs it.
 | document | covers | created / updated in |
 |---|---|---|
 | `docs/refactor/` as a whole: `02-runtime.md`, `03-architecture.md`, `temp/DECISIONS.md`, `temp/TASKS.md` | **the working design record for this change**; stays where it is and is updated in place, in the same pull requests as the code (§2.2) | every slice; moves once, at the end of slice 5 (§4.8) |
-| `docs/README.md` | index: `setup/`, `contributing/`, `developer_reference/`, each with its status; gains `architecture/` and `terminology.md` at the move, `decisions/` since 2026-10-22. It never indexes `refactor/`: nothing outside `docs/refactor/` references the design record unless tooling needs the path to run | 0, 5 |
+| `docs/README.md` | index: `setup/`, `contributing/`, `developer_reference/`, each with its status; gains `architecture/` when `errors.md` lands, `terminology.md` at the move, `decisions/` since 2026-10-22. It never indexes `refactor/`: nothing outside `docs/refactor/` references the design record unless tooling needs the path to run | 0, 5 |
 | `docs/architecture/errors.md` | the taxonomy of §6, the raise/warn/log rules, what every error carries | 1a (with the error modules), completed 1c |
 | `docs/architecture/lineage.md` | short: the seam in one page (parents at the port, ids above it, edges at the boundary), pointing at the ADRs and the `lineage/` docstrings | 3 |
 | `docs/contributing/adding-a-port-method.md` | the guide (§4.5) | 1c |
@@ -1456,7 +1461,8 @@ parents for every `MINT` method by a declared rule (`explode_multipart` one chil
 key split into several parts; `clip` and `difference` one child per input row it keeps) so the
 facade and the conformance suite see the same pair-table shape ArcPy produces; the pre-call
 empty-geometry check; failure injection (a `fail_on(method, exception)` hook that makes the next
-call raise a fake engine exception, which the wrapper must turn into `EngineError`); a duplicate
+call raise a fake engine exception, which the wrapper must turn into `EngineError`; T4.11 (4),
+not yet landed); a duplicate
 field naming rule (`_1` suffix) on overlays and joins; a capability record with everything it
 implements and a switch to declare the native index not join-key addressable, so Path B of the
 id map has a test adapter.

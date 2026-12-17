@@ -3,7 +3,7 @@
 What: `Adapter`, what a conformance case needs from an adapter beyond its port classes:
 a handle in the adapter's workspace, a case seeded with the native indices it got, a
 non-dense seeding, a case seeded at a handle the scratch manager materialised, a
-dataset's native indices read back, whether a workspace is at a path as the adapter's own
+dataset's native indices and its schema read back, whether a workspace is at a path as the adapter's own
 side sees it, the tool name the adapter's `create_workspace` reports when the engine
 refuses, so no case spells one, and the adapter's `PortSet`, composed the way the runtime
 composes it, for the stage test. `adapter` yields the in-memory adapter always and the
@@ -11,9 +11,9 @@ ArcPy adapter under the `arcpy` marker, each with a fresh store or a fresh file
 geodatabase per test.
 
 How: the ArcPy builders are imported inside the fixture body, never at module level,
-since collection imports this module where there is no ArcPy. Native indices are read
-outside the port on purpose: no port method exposes them, and the cases assert the port's
-contract about them. The non-dense seeding differs by adapter and the assertion does not:
+since collection imports this module where there is no ArcPy. Native indices and the
+schema are read outside the port on purpose: no port method exposes them yet, and the
+cases assert the port's contract about them. The non-dense seeding differs by adapter and the assertion does not:
 the engine's indices get a gap through deleted rows; the in-memory store has no delete
 and takes a contiguous range from one counter, so a throwaway write first moves the
 case's indices above one. Either way the indices are not the rows' positions, which is
@@ -39,7 +39,7 @@ from ag.core.handles import ScratchHandle
 from ag.core.types import DataType
 from ag.ports.capabilities import AdapterCapabilities
 from ag.ports.geometry_ops import GeometryOps
-from ag.ports.table_ops import TableOps
+from ag.ports.table_ops import Schema, TableOps
 from ag.runtime.compose import PortSet
 from ag.runtime.local import memory_ports
 from tests.support import memory
@@ -74,6 +74,10 @@ class Adapter(Protocol):
         ...
 
     def indices(self, handle: ScratchHandle) -> tuple[int, ...]: ...
+    def schema(self, handle: ScratchHandle) -> Schema:
+        """The dataset's schema as the adapter's own side sees it, outside the port."""
+        ...
+
     def workspace_present(self, path: str) -> bool:
         """Whether a workspace is at `path`, read outside the port."""
         ...
@@ -127,6 +131,9 @@ class _Memory:
     def indices(self, handle: ScratchHandle) -> tuple[int, ...]:
         return tuple(self.store.read(handle).rows)
 
+    def schema(self, handle: ScratchHandle) -> Schema:
+        return self.store.read(handle).schema
+
     def workspace_present(self, path: str) -> bool:
         return self.store.is_workspace(path)
 
@@ -140,6 +147,7 @@ def _arcpy(directory: Path) -> Adapter:
     from ag.adapters.arcpy import capabilities as arcpy_capabilities
     from ag.adapters.arcpy.geometry_ops import ArcpyGeometryOps
     from ag.adapters.arcpy.session import ArcpySession
+    from ag.adapters.arcpy.support import dataset_schema
     from ag.adapters.arcpy.table_ops import ArcpyTableOps
     from ag.adapters.arcpy.table_ops.catalog import FILE_GDB_TOOL
     from ag.runtime.compose import ports_on
@@ -197,6 +205,9 @@ def _arcpy(directory: Path) -> Adapter:
 
         def indices(self, handle: ScratchHandle) -> tuple[int, ...]:
             return gdb.indices(self.session, path=str(handle.path))
+
+        def schema(self, handle: ScratchHandle) -> Schema:
+            return dataset_schema.describe(self.session, os.fspath(handle)).schema
 
         def workspace_present(self, path: str) -> bool:
             return gdb.is_workspace(self.session, path=path)

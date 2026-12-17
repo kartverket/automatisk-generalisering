@@ -57,10 +57,12 @@ Or the tool directly, which is the same thing: `pyright`, `lint-imports`,
 ```
 tests/
   unit/            mirrors src/ag by directory; no engine
-  static/          contract tests: import contracts, source scans, row-shape check, port
-                   matrix, arcpy-blocked import guard, terminology-matches-code
-  conformance/     one module per port method group, parametrized over adapters; the
-                   in-memory adapter always, ArcPy under the marker
+  static/          contract tests: import contracts, source scans, row-shape check, cell
+                   registry completeness, port matrix, capability records, fixture ignore
+                   marks, arcpy-blocked import guard, terminology-matches-code
+  conformance/     one module per port, parametrized over adapters; the in-memory adapter
+                   always, ArcPy under the marker; the shared cell cases over cells.py; the
+                   stage-entry test
   engine/          the adapters' expectations of their engines, one package per engine
                    (arcpy/); every test marked; never imports the engine itself
   goldens/         recorded artifacts and their replay tests
@@ -74,6 +76,53 @@ tests_legacy/      the tests of the legacy packages
 
 `pyproject.toml` registers the `arcpy` marker and the `testpaths` above, and sets no
 `addopts`: what a run selects is always visible on its command line.
+
+### The conformance suite
+
+`tests/conformance/` holds one module per port, `test_geometry_ops.py` and
+`test_table_ops.py`, split by method group once a module passes about three hundred lines.
+Every case takes the `adapter` fixture from `tests/conformance/conftest.py`, which yields
+the in-memory adapter always and the ArcPy adapter under the marker, and drives the port
+Protocol directly through it, never the facade. Inputs are the engine-neutral cases in
+`tests/support/cases.py`, synthetic and small.
+
+Two kinds of case live there:
+
+- **The shared cell cases**, `test_cells.py`, written once per row-shape cell and run for
+  every method registered for that cell in `cells.py`: a method's entry names the seeded
+  case, what the output must hold and the call that drives the method. For every method
+  the output exists with its declared kind and the input's native indices are unchanged;
+  for every method whose entry keeps its fields, the default, every input field is on
+  the output, a method that exists to change fields being left to its own cases; a
+  `CARRY` method holds the rows its entry keeps with their attributes; a `MINT` method
+  reports the declared parentage, which input row each child came from, through the
+  parents table, on a dense and a non-dense input, writes the same output with or
+  without parents, and is refused with `ParentsUnavailableError` by an adapter whose
+  capability record omits it. `ONE + MINT` and `FOREIGN` are legal cells with no method
+  yet; their entry types and cases arrive with the first. `tests/static/test_cell_registry.py`
+  fails when a method declares a cell and has no entry, or an entry names a cell its
+  method does not declare.
+- **The method's own cases**, in the port's module: what is specific to one method, such
+  as each child's geometry under `explode_multipart` or the predicate rules under
+  `select`.
+
+`test_stage_entry.py` runs the fixture stage end to end through the stage entry on each
+adapter: the operations of `tests/fixtures/example_pipelines/` against the real scratch
+manager and the output sweep, so the entry's wiring is tested on the fake in CI and on the
+engine in the image. [Adding a port method](adding-a-port-method.md) says what a new
+method owes each of these.
+
+### The example fixtures and the recording spy
+
+The worked pipelines under `tests/fixtures/example_pipelines/` are type-checked under
+strict and call port methods the Protocols do not declare yet; each such call carries a
+`pyright: ignore` mark. `tests/static/test_fixture_ignores.py` holds the marks to the
+undeclared calls exactly, so a mark cannot outlive its method and a new undeclared call
+cannot hide under a blanket ignore. `tools/run_example.py` runs every fixture stage through
+the stage entry against the recording spy, `src/ag/adapters/fakes/recording.py`, a toolbox
+that records every port call and computes nothing, and prints per operation the methods no
+Protocol declares; `python -m tools.run_example` is the inventory of what the ports still
+have to offer.
 
 ## Where each kind of test runs
 
@@ -161,10 +210,11 @@ pipeline moves to it, and deleted with the code they test.
 Every new guard, static rule and import contract ships with a break-it case in the same
 pull request, because a guard that has never been seen to fail is not known to work.
 Ordinary behaviour tests need no case. The cases live in `tools/break_once/cases/`, one
-module per mutated source package (`core` today; `ports`, `adapters`, `lineage` and a
-static set as they land); each names, per guard, the exact source text that removes it and
-the pytest targets that must then fail. A target is a node id, or a test module that must
-fail to import.
+module per guarded area, each exporting `CASES` and `SUITE`; the engine discovers every
+module in the directory, so a new set needs no registration. Each case names, per guard,
+the exact source text that removes it and the pytest targets that must then fail. A target
+is a node id, or a test module that must fail to import. A case may edit a test-side file
+when the guard is a test holding a table to the code, as `docs.py` and `conformance.py` do.
 
 The full run is by hand, on a clean tree, from the repository root, and its report is the
 evidence a pull request cites:

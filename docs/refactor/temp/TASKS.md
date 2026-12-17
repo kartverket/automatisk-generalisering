@@ -2050,6 +2050,18 @@ mutates a handle another operation, or a retry of the same one, may read. The `d
 case also declares the tool's symbology input: a `SYMBOLOGY` CONTEXT `StageInput`, sent whole and
 declared with a location (A31.5); where that parameter sits on the port is B11's to settle.
 
+**(4) Fake failure injection.** The architect's. A `fail_on(method, exception)` hook on the
+fake's `MemoryStore` that makes the next call of that method raise a fake engine exception; a
+fake-side wrapper that turns an injected engine exception into `EngineError` carrying `tool`
+and `tool_messages`, with every fake method routed through it; and the every-method
+engine-error case across the cell registry in `tests/conformance/cells.py`, with its
+break-once case. Why: `docs/contributing/adding-an-adapter.md` section 3's rule that every
+adapter of a port delivers the same failure as the same class under the shared cases, which
+the processing ports meet only once the fake can be told to fail. Until it lands, a method's
+engine-error case is a unit test of the ArcPy adapter on the fake engine, as
+`docs/contributing/adding-a-port-method.md` section 9 states. Ordered after the port-method
+guide and before Task C.
+
 **Where it runs — not a CI step.** Conformance needs ArcPy and CI has none. It **gates image
 promotion**: run in the freshly built Linux image, triggered by image rebuilds and by changes under
 `adapters/arcpy/`. It is also runnable locally, in the image under Docker
