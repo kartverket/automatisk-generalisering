@@ -87,6 +87,44 @@ def test_file_upload_and_download_round_trip(
     assert downloaded.read_bytes() == b'{"version": 1}'
 
 
+def test_zip_file_upload_downloads_as_a_directory(
+    archive_client: S3ArchiveClient, fake_minio: FakeMinio, tmp_path: Path
+) -> None:
+    source = tmp_path / "report.xlsx"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("workbook.xml", "workbook data")
+    downloaded = tmp_path / "restore" / "report.xlsx"
+
+    archive_client.upload(
+        local_path=str(source), location="s3://products/run/report.xlsx"
+    )
+    archive_client.download(
+        location="s3://products/run/report.xlsx", local_path=str(downloaded)
+    )
+
+    assert downloaded.is_dir()
+    assert (downloaded / "workbook.xml").read_text(encoding="utf-8") == "workbook data"
+    assert fake_minio.objects[("products", "run/report.xlsx")] == source.read_bytes()
+
+
+def test_download_extracts_root_level_geodatabase_entries(
+    archive_client: S3ArchiveClient, fake_minio: FakeMinio, tmp_path: Path
+) -> None:
+    source = tmp_path / "roads.zip"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("a00000001.gdbtable", "table data")
+        archive.writestr("a00000001.gdbtablx", "index data")
+    fake_minio.objects[("products", "run/roads.gdb")] = source.read_bytes()
+    target = tmp_path / "restore" / "roads.gdb"
+
+    archive_client.download(
+        location="s3://products/run/roads.gdb", local_path=str(target)
+    )
+
+    assert listing(target) == {"a00000001.gdbtable", "a00000001.gdbtablx"}
+    assert (target / "a00000001.gdbtable").read_text(encoding="utf-8") == "table data"
+
+
 def test_directory_upload_packs_one_zip_object(
     archive_client: S3ArchiveClient, fake_minio: FakeMinio, tmp_path: Path
 ) -> None:

@@ -4,7 +4,9 @@ What: a location is `s3://<bucket>/<key>`; files occupy one object and directori
 packed into one object.
 
 How: upload stores files directly and packs directory contents into a ZIP object.
-Download writes non-ZIP objects as files and extracts ZIP objects as directory trees.
+Download extracts ZIP objects into directories and writes every other object as a file.
+Consequently, a file whose contents are ZIP-format (such as `.zip` or `.xlsx`) cannot
+be transferred as a file: it downloads as a directory.
 
 Why: the supplied location is complete, and its bucket is part of the location rather
 than adapter configuration (ADR-0021 ST-D26).
