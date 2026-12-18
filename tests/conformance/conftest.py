@@ -30,7 +30,6 @@ from typing import Callable, Protocol
 
 import pytest
 
-import ag.adapters.storage.s3 as s3_adapter
 from ag.adapters.fakes.memory import capabilities as memory_capabilities
 from ag.adapters.fakes.memory.geometry_ops import MemoryGeometryOps
 from ag.adapters.fakes.memory.store import MemoryStore
@@ -255,7 +254,6 @@ def adapter(request: pytest.FixtureRequest, tmp_path: Path) -> Adapter:
 )
 def archive_adapter(
     request: pytest.FixtureRequest,
-    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> ArchiveAdapter:
     """The storage adapter under test, with a matching location builder."""
@@ -271,22 +269,10 @@ def archive_adapter(
 
     store = FakeMinio()
 
-    def create_client(
-        *, endpoint: str, access_key: str, secret_key: str, secure: bool
-    ) -> FakeMinio:
-        return store
-
-    monkeypatch.setattr(s3_adapter, "Minio", create_client)
-
     def s3_location(name: str) -> Location:
         return f"s3://conformance/{name}"
 
     return ArchiveAdapter(
-        client=S3ArchiveClient(
-            endpoint="object-store.example:9000",
-            access_key="access-key",
-            secret_key="secret-key",
-            secure=True,
-        ),
+        client=S3ArchiveClient(store=store),
         location=s3_location,
     )

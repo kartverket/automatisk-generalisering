@@ -18,7 +18,7 @@ import shutil
 import tempfile
 import zipfile
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from minio import Minio
 from minio.error import MinioException
@@ -31,24 +31,24 @@ S3_SCHEME = "s3://"
 """The scheme that routes a location to the object store."""
 
 
+class ObjectStore(Protocol):
+    """The object-transfer methods used by the S3 archive adapter."""
+
+    def fput_object(
+        self, bucket_name: str, object_name: str, file_path: str
+    ) -> object: ...
+
+    def fget_object(
+        self, bucket_name: str, object_name: str, file_path: str
+    ) -> object: ...
+
+
 class S3ArchiveClient:
     """Moves files and directory trees to and from an S3-compatible object store."""
 
-    def __init__(
-        self,
-        *,
-        endpoint: str,
-        access_key: str,
-        secret_key: str,
-        secure: bool,
-    ) -> None:
-        """Initializes the MinIO client from the supplied connection settings."""
-        self.client = Minio(
-            endpoint=endpoint,
-            access_key=access_key,
-            secret_key=secret_key,
-            secure=secure,
-        )
+    def __init__(self, *, store: ObjectStore) -> None:
+        """Initializes the archive client with an object store."""
+        self.store = store
 
     def upload(self, *, local_path: str, location: Location) -> None:
         """Uploads a file directly or packs a directory into one object."""
@@ -114,7 +114,11 @@ class S3ArchiveClient:
         self, *, bucket: str, object_name: str, local_path: str, method: str
     ) -> None:
         try:
-            self.client.fput_object(bucket, object_name, local_path)
+            self.store.fput_object(
+                bucket_name=bucket,
+                object_name=object_name,
+                file_path=local_path,
+            )
         except (MinioException, OSError) as error:
             raise _storage_error(
                 method=method, tool="fput_object", error=error
@@ -124,7 +128,11 @@ class S3ArchiveClient:
         self, *, bucket: str, object_name: str, local_path: str, method: str
     ) -> None:
         try:
-            self.client.fget_object(bucket, object_name, local_path)
+            self.store.fget_object(
+                bucket_name=bucket,
+                object_name=object_name,
+                file_path=local_path,
+            )
         except (MinioException, OSError) as error:
             raise _storage_error(
                 method=method, tool="fget_object", error=error
@@ -157,6 +165,20 @@ class S3ArchiveClient:
             shutil.move(src, dst)
         except OSError as error:
             raise _storage_error(method=method, tool="move", error=error) from error
+
+
+def connect(
+    *, endpoint: str, access_key: str, secret_key: str, secure: bool
+) -> S3ArchiveClient:
+    """Builds the real MinIO client and injects it into the S3 archive adapter."""
+    return S3ArchiveClient(
+        store=Minio(
+            endpoint=endpoint,
+            access_key=access_key,
+            secret_key=secret_key,
+            secure=secure,
+        )
+    )
 
 
 def _bucket_and_object(location: Location) -> tuple[str, str]:
@@ -199,9 +221,10 @@ def _storage_error(*, method: str, tool: str, error: Exception) -> StorageError:
 if TYPE_CHECKING:
     from ag.ports.archive import ArchiveClient
 
-    _conformance: ArchiveClient = S3ArchiveClient(
+    _minio_conformance: ObjectStore = Minio(
         endpoint="example:9000",
         access_key="access-key",
         secret_key="secret-key",
         secure=True,
     )
+    _conformance: ArchiveClient = S3ArchiveClient(store=_minio_conformance)

@@ -15,27 +15,13 @@ from tests.support.fake_minio import FakeMinio
 
 
 @pytest.fixture
-def fake_minio(monkeypatch: pytest.MonkeyPatch) -> FakeMinio:
-    store = FakeMinio()
-
-    def create_client(
-        *, endpoint: str, access_key: str, secret_key: str, secure: bool
-    ) -> FakeMinio:
-        store.constructor_arguments = (endpoint, access_key, secret_key, secure)
-        return store
-
-    monkeypatch.setattr(s3, "Minio", create_client)
-    return store
+def fake_minio() -> FakeMinio:
+    return FakeMinio()
 
 
 @pytest.fixture
 def archive_client(fake_minio: FakeMinio) -> S3ArchiveClient:
-    return S3ArchiveClient(
-        endpoint="object-store.example:9000",
-        access_key="access-key",
-        secret_key="secret-key",
-        secure=True,
-    )
+    return S3ArchiveClient(store=fake_minio)
 
 
 def directory_tree(root: Path) -> Path:
@@ -49,22 +35,6 @@ def directory_tree(root: Path) -> Path:
 
 def listing(root: Path) -> set[str]:
     return {path.relative_to(root).as_posix() for path in root.rglob("*")}
-
-
-def test_minio_receives_constructor_settings(fake_minio: FakeMinio) -> None:
-    S3ArchiveClient(
-        endpoint="object-store.example:9000",
-        access_key="access-key",
-        secret_key="secret-key",
-        secure=True,
-    )
-
-    assert fake_minio.constructor_arguments == (
-        "object-store.example:9000",
-        "access-key",
-        "secret-key",
-        True,
-    )
 
 
 def test_file_upload_and_download_round_trip(
