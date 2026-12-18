@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ag.adapters.storage.filesystem import FilesystemArchiveClient
 from ag.adapters.storage.s3 import S3_SCHEME
 from ag.core.errors import fill_context
 from ag.core.types import Location
@@ -24,10 +23,12 @@ from ag.ports.errors import StorageError
 class StorageRouter:
     """Routes S3 locations to the object store and all others to the filesystem."""
 
-    def __init__(self, *, s3: ArchiveClient | None = None) -> None:
+    def __init__(
+        self, *, filesystem: ArchiveClient, s3: ArchiveClient | None = None
+    ) -> None:
         """Sets up filesystem routing and the optional client for S3 locations."""
         self._s3 = s3
-        self._filesystem = FilesystemArchiveClient()
+        self._filesystem = filesystem
 
     def upload(self, *, local_path: str, location: Location) -> None:
         """Uploads through the adapter selected by `location`."""
@@ -60,4 +61,4 @@ class StorageRouter:
 
 
 if TYPE_CHECKING:
-    _conformance: ArchiveClient = StorageRouter()
+    _conformance: type[ArchiveClient] = StorageRouter
