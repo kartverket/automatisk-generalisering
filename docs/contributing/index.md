@@ -39,6 +39,12 @@ Please read our [docstring documentation](docstring.md)
   [adding an adapter](adding-an-adapter.md) for where it lives, what it raises, how it is
   tested and how it reaches a run.
 
+### 7. Adding a port method
+
+- One method on a processing port, in both adapters, with its conformance cases; see
+  [adding a port method](adding-a-port-method.md) for the row, the annotations, the
+  docstring, the adapter obligations per cell and the reviewer's three questions.
+
 ---
 ### Navigation
 

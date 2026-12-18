@@ -1,13 +1,15 @@
 """`select` and `explode_multipart` against the port's contract, on every adapter.
 
-What: `select` keeps the TRUE rows with their attributes and coordinates and leaves the
-input's native indices as they were; `LIKE` and a date comparison behave as the port
-specifies; the parents table partitions the children as the case expects, through native
-indices; a `MINT` method on a non-dense input reports the pre-call indices and leaves
-them unchanged; a null shape and a table input are refused before anything is written.
-Geometry is compared by coordinates here and by kind in the table-ops module, so the one
-question an engine answers about kinds fails in one place. ADR-0017 RS-D16, ADR-0019
-PC-D5, PC-D15, PC-D28.
+What: what is these two methods' own. `select` keeps the TRUE rows with their attributes
+and coordinates and leaves the input's native indices as they were, on a dense and on a
+non-dense input; `LIKE` and a date comparison behave as the port specifies; each child
+of `explode_multipart` has the geometry and the attributes of its parent, found through
+the parents table's native indices; a null shape and a table input are refused before
+anything is written. What every method of a cell owes, the output's kind and fields, the
+input's indices, the partition's shape and the parents refusal, is in `test_cells.py`
+over the registry in `cells.py`. Geometry is compared by coordinates here and by kind in
+the table-ops module, so the one question an engine answers about kinds fails in one
+place. ADR-0017 RS-D16, ADR-0019 PC-D5, PC-D15, PC-D28.
 """
 
 from __future__ import annotations
@@ -193,7 +195,6 @@ def test_parents_pairs_match_the_expected_partition_through_native_indices(
     children = dict(
         zip(adapter.indices(output), _rows(adapter, output, ("name",)), strict=True)
     )
-    assert len(pairs) == len(children) == sum(len(g) for g in children_of.values())
     for position, geometries in children_of.items():
         parent = seeded.index_of(position)
         child_ids = {child for p, child in pairs if p == parent}
@@ -204,8 +205,6 @@ def test_parents_pairs_match_the_expected_partition_through_native_indices(
             assert dict(children[child].attributes) == dict(
                 case.rows[position - 1].attributes
             )
-    assert {parent for parent, _ in pairs} == set(seeded.indices)
-    assert adapter.indices(seeded.handle) == seeded.indices
 
 
 def test_explode_without_parents_writes_the_children(adapter: Adapter) -> None:
@@ -220,21 +219,11 @@ def test_explode_without_parents_writes_the_children(adapter: Adapter) -> None:
     assert adapter.indices(seeded.handle) == seeded.indices
 
 
-def test_a_mint_method_on_a_non_dense_input_reports_the_pre_call_indices_unchanged(
+def test_select_on_a_non_dense_input_keeps_the_rows_and_the_pre_call_indices(
     adapter: Adapter,
 ) -> None:
-    case = multilines()
-    seeded = adapter.seed_non_dense(case, drop={2})
+    seeded = adapter.seed_non_dense(multilines(), drop={2})
     assert set(seeded.indices) != {1, 2}, "the setup must not hand positions back"
-    output = adapter.handle("exploded")
-    parents = adapter.handle("pairs", DataType.TABLE)
-    adapter.geometry_ops.explode_multipart(
-        input=seeded.handle, output=output, parents=parents
-    )
-    pairs = _pairs(adapter, parents)
-    assert {parent for parent, _ in pairs} == set(seeded.indices)
-    assert len(pairs) == len(multilines_children()[1]) + len(multilines_children()[3])
-    assert adapter.indices(seeded.handle) == seeded.indices
     kept = adapter.handle("kept")
     adapter.geometry_ops.select(input=seeded.handle, where=EVERY_ROW, output=kept)
     assert _names(adapter, kept) == {"a", "e"}

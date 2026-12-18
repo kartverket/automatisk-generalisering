@@ -10,17 +10,18 @@ rather than being prose that drifts.
 **Does not own:** any decision. Where this code and a document disagree, **the document
 is right and this is the bug** — with one exception, recorded below.
 
-**Graduates when:** `src/ag/` exists. At that point `ag/` moves there wholesale and this
-directory is deleted, not archived.
+**Kept as:** a reference. `src/ag/` exists and the lifts are recorded module by module in
+the design record; this directory stays as what each lift was judged against, and is
+corrected only where an error here governs a lift.
 
 ---
 
 ## Read this first
 
-This is **not the system**. `ag/staging/scratch.py` is not the `ScratchFileManager` that
-will run in a pod; it is what one would look like. Every module says so in its first
-line. Nothing here is packaged, nothing is on `PYTHONPATH`, and no production module
-imports it.
+This is **not the system**. `ag/staging/scratch.py` is the sketch the `ScratchFileManager`
+in `src/ag/staging/scratch.py` was lifted from, kept as a reference. Every module says so
+in its first line. Nothing here is packaged, nothing is on `PYTHONPATH`, and no production
+module imports it.
 
 It exists for two reasons:
 
@@ -42,9 +43,11 @@ It exists for two reasons:
 cd docs/refactor/template_code
 python3 tools/dump_tuning.py n100 road  # resolved configs for one (scale, object)
 pytest tests/                           # declaration tests; the arcpy one skips
-lint-imports                            # the layer contracts in .importlinter
-~/.local/share/nvim/mason/bin/pyright   # uses this directory's pyrightconfig.json
 ```
+
+Nothing type-checks or lints this directory: it is outside the repository's pyright
+include list and excluded from ruff in `pyproject.toml`, and its own `.importlinter`
+resolves the installed `ag`, not the modules here, so no hook runs it.
 
 `conftest.py` puts this directory on `sys.path`; the two `tools/` scripts do the same
 inline. The real distribution is installed, so `ag` resolves from the installed package
@@ -61,21 +64,17 @@ be diffed against the document rather than trusted.
 | here | target | holds |
 |---|---|---|
 | `ag/core/` | `src/ag/core/` | types, data objects, handles, `@operation`, Stage, graph, policy, planning, locations, validation |
-| `ag/sources.py` | `src/ag/sources.py` | every `ExternalSource` in the project. Leaf. |
-| `ag/products.py` | `src/ag/products.py` | every `ProductIdentity`. Leaf. |
-| `ag/classification_rules.py` | same | the whole policy, for a security reviewer |
-| `ag/operations/<object>/` | same | operations, their config classes, and `tuning/` |
-| `ag/tuning/scale/` | same | cartographic constants shared across objects |
-| `ag/pipelines/<object>/` | same | the stage and pipeline declarations |
+| `sources.py`, `products.py`, `classification_rules.py`, `operations/`, `tuning/`, `pipelines/` | `tests/fixtures/example_pipelines/` | moved there whole, as the worked examples the stage tests and `tools/run_example.py` run; nothing of them remains here |
 | `ag/staging/` | same | `workspace.py` (format), `scratch.py` (pod paths), `transfer.py` |
 | `ag/runtime/` | same | `stage_entry.py` — the pod dispatch loop and output sweep |
 | `ag/orchestrator/` | same | `execute.py` |
-| `tools/`, `tests/` | repo root | dev scripts; declaration tests. `run_example.py` and `test_road_operations.py` have been lifted: the repository's `tools/run_example.py` and `tests/unit/fixtures/test_road_operations.py` |
+| `tools/`, `tests/` | repo root | dev scripts; declaration tests. `run_example.py` and `test_road_operations.py` are reference copies of what was lifted to the repository's `tools/run_example.py` and `tests/unit/fixtures/test_road_operations.py` |
 
 **`ports/` is now written** — six `Protocol`s, the `Geometry` value type and the
-`Toolbox`, with every method traceable to a call site in `ag/operations/`. `adapters/` is
-partial: the pure half of the arcpy predicate compiler, and a recording Toolbox, since lifted
-to `src/ag/adapters/fakes/recording.py`. Still directories with only a docstring:
+`Toolbox`, with every method traceable to a call site in the worked examples. `adapters/`
+holds reference copies of two lifted modules: the pure half of the arcpy predicate compiler,
+now `src/ag/adapters/arcpy/support/predicate_compiler.py`, and the recording Toolbox, now
+`src/ag/adapters/fakes/recording.py`. Still directories with only a docstring:
 `helpers/` (empty by the promotion rule — no second caller from a different object) and
 `observability/`. Each `__init__.py` names what belongs there and links the ADRs that
 already settled it.
@@ -102,10 +101,8 @@ back into them rather than left here:
 
 | claim | check |
 |---|---|
-| every declaration type-checks | `pyright` — 0 errors |
 | the derivation rules produce the documented graph | the repository's `tools/run_example.py`, over the fixtures |
 | declarations need no data and no arcpy (02-runtime §2.6) | `tests/static/test_fixtures_import_without_engine.py`, over the fixtures |
-| the layering in 03-architecture §4.1 holds | `.importlinter` |
 | a misspelled parameter fails at import, not in a pod | `tests/unit/fixtures/test_road_operations.py` in the repository |
 | a string annotation still classifies as injected | `tests/unit/test_operation_classification.py` |
 | the De Morgan rewrite ADR-0019 PC-2 depends on | `tests/unit/test_predicates.py` |
@@ -114,7 +111,7 @@ back into them rather than left here:
 
 ## Conventions
 
-- **`ag/pipelines/` and `ag/operations/` modules are worked examples**, and say `EXAMPLE`
+- **The worked examples are under `tests/fixtures/example_pipelines/`**, and say `EXAMPLE`
   in their first line. Road is the fuller of the two: a genuine multi-origin join,
   multi-output operations, a non-adjacent stage edge, publication from a non-final
   stage, and per-output reclassification.
@@ -123,4 +120,4 @@ back into them rather than left here:
 - The building pipeline deliberately leaves one inconsistency standing —
   `N100_BUILDING_POLYGONS` is a `gs://` location for a product that computes
   `PREM_ONLY` with no `reclassify_to` — so `check_publications` has something real to
-  catch. See `ag/pipelines/building/n100_stages.py`.
+  catch. See `tests/fixtures/example_pipelines/pipelines/building/n100_stages.py`.

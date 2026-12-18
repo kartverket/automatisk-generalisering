@@ -1,6 +1,6 @@
 """The row-shape check over every port Protocol: ADR-0017 RS-4.
 
-What: every module under `ag.ports` is imported, every Protocol in it found, and every
+What: every Protocol under `ag.ports` is found through `tests.support.ports`, and every
 method's parameters classified by the direction marker in their annotation. One
 parametrised test per rule, so a break-it case can name the rule it breaks: every `Out`
 has a row; every row names an `Out`; subject, context and refs name `In` parameters; a
@@ -25,19 +25,15 @@ whether or not its rules work, so each is broken once in `tools/break_once/cases
 
 from __future__ import annotations
 
-import importlib
 import inspect
-import pkgutil
-from collections.abc import Iterator
 from dataclasses import dataclass
-from types import ModuleType
 from typing import Annotated, Any, Union, get_args, get_origin, get_type_hints
 
 import pytest
 
-import ag.ports
 from ag.core.handles import Direction, ScratchHandle
 from ag.ports.row_shape import Rows, declared_rows
+from tests.support.ports import port_protocols
 
 OUTSIDE_THE_GRAMMAR: frozenset[str] = frozenset(
     {
@@ -71,21 +67,6 @@ class Method:
     directions: dict[str, Direction]
     unmarked: tuple[str, ...]
     rows: dict[str, object] | None
-
-
-def _modules() -> Iterator[ModuleType]:
-    for info in pkgutil.iter_modules(ag.ports.__path__, prefix="ag.ports."):
-        yield importlib.import_module(info.name)
-
-
-def _protocols(module: ModuleType) -> Iterator[tuple[str, type]]:
-    for name, obj in vars(module).items():
-        if (
-            inspect.isclass(obj)
-            and obj.__module__ == module.__name__
-            and bool(getattr(obj, "_is_protocol", False))
-        ):
-            yield name, obj
 
 
 def _walk(hint: object) -> tuple[set[Direction], bool]:
@@ -131,11 +112,10 @@ def _classify(fn: Any, owner: str) -> Method:
 
 def surface() -> list[Method]:
     found: list[Method] = []
-    for module in _modules():
-        for protocol_name, protocol in _protocols(module):
-            for attr, value in vars(protocol).items():
-                if inspect.isfunction(value) and not attr.startswith("_"):
-                    found.append(_classify(value, protocol_name))
+    for protocol_name, protocol in port_protocols():
+        for attr, value in vars(protocol).items():
+            if inspect.isfunction(value) and not attr.startswith("_"):
+                found.append(_classify(value, protocol_name))
     return found
 
 
