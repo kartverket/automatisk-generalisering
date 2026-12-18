@@ -18,10 +18,11 @@ import argparse
 import logging
 from collections.abc import Sequence
 
-from ag.runtime.compose import archive_client, arcpy_ports, build_toolbox
+from ag.runtime.compose import arcpy_ports, build_toolbox
 from ag.runtime.env import read_settings
 from ag.runtime.stage_entry import run_stage
 from ag.runtime.stage_ref import resolve
+from ag.runtime.storage import archive_client
 
 
 def main(argv: Sequence[str] | None = None) -> None:

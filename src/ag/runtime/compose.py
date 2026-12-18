@@ -27,16 +27,11 @@ from ag.adapters.arcpy.cartographic_ops import ArcpyCartographicOps
 from ag.adapters.arcpy.geometry_ops import ArcpyGeometryOps
 from ag.adapters.arcpy.session import ArcpySession, open_session
 from ag.adapters.arcpy.table_ops import ArcpyTableOps
-from ag.adapters.storage.filesystem import FilesystemArchiveClient
-from ag.adapters.storage.router import StorageRouter
-from ag.adapters.storage.s3 import S3ArchiveClient
-from ag.ports.archive import ArchiveClient
 from ag.ports.cartographic_ops import CartographicOps
 from ag.ports.geometry_ops import GeometryOps
 from ag.ports.graph_ops import GraphOps
 from ag.ports.table_ops import TableOps
 from ag.ports.toolbox import Toolbox
-from ag.runtime.env import Settings
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -78,22 +73,6 @@ def ports_on(session: ArcpySession) -> PortSet:
         table=ArcpyTableOps(session=session),
         cartographic=ArcpyCartographicOps(session=session),
         graph=NoGraphOps(),
-    )
-
-
-def archive_client(settings: Settings) -> ArchiveClient:
-    """Composes storage adapters from settings; the router selects by location scheme."""
-    object_store = settings.object_store
-    if object_store is None:
-        return StorageRouter(filesystem=FilesystemArchiveClient())
-    return StorageRouter(
-        filesystem=FilesystemArchiveClient(),
-        s3=S3ArchiveClient(
-            endpoint=object_store.endpoint,
-            access_key=object_store.access_key,
-            secret_key=object_store.secret_key,
-            secure=object_store.secure,
-        ),
     )
 
 

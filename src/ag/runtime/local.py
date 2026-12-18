@@ -30,7 +30,7 @@ from ag.adapters.fakes.memory.cartographic_ops import MemoryCartographicOps
 from ag.adapters.fakes.memory.geometry_ops import MemoryGeometryOps
 from ag.adapters.fakes.memory.store import MemoryStore
 from ag.adapters.fakes.memory.table_ops import MemoryTableOps
-from ag.runtime.compose import NoGraphOps, PortSet, archive_client, build_toolbox
+from ag.runtime.compose import NoGraphOps, PortSet, build_toolbox
 from ag.runtime.env import (
     FALSE,
     KEEP_SCRATCH,
@@ -43,6 +43,7 @@ from ag.runtime.env import (
 )
 from ag.runtime.stage_entry import run_stage
 from ag.runtime.stage_ref import resolve
+from ag.runtime.storage import archive_client
 
 DEFAULT_RUN_ID = "local"
 """The run id when the command line gives none."""
