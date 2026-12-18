@@ -53,11 +53,13 @@ from tests.support.fake_minio import FakeMinio
 
 @dataclass(frozen=True)
 class ArchiveAdapter:
-    """An archive port instance, location builder and upload-failure injector."""
+    """An archive port instance, location builders and transfer-failure injectors."""
 
     client: ArchiveClient
     location: Callable[[str], Location]
     fail_upload: Callable[[Exception], None]
+    fail_download: Callable[[Exception], None]
+    foreign_location: Callable[[str], Location]
 
 
 class Adapter(Protocol):
@@ -265,16 +267,21 @@ def archive_adapter(
         def filesystem_location(name: str) -> Location:
             return str(tmp_path / name)
 
-        def fail_filesystem_upload(failure: Exception) -> None:
+        def fail_filesystem_transfer(failure: Exception) -> None:
             def fail_copy(_source: str, _target: str, **_kwargs: object) -> str:
                 raise failure
 
             monkeypatch.setattr(filesystem.shutil, "copy2", fail_copy)
 
+        def filesystem_foreign_location(name: str) -> Location:
+            return f"s3://conformance/{name}"
+
         return ArchiveAdapter(
             client=FilesystemArchiveClient(),
             location=filesystem_location,
-            fail_upload=fail_filesystem_upload,
+            fail_upload=fail_filesystem_transfer,
+            fail_download=fail_filesystem_transfer,
+            foreign_location=filesystem_foreign_location,
         )
 
     store = FakeMinio()
@@ -282,11 +289,19 @@ def archive_adapter(
     def s3_location(name: str) -> Location:
         return f"s3://conformance/{name}"
 
+    def filesystem_foreign_location(name: str) -> Location:
+        return str(tmp_path / name)
+
     def fail_s3_upload(failure: Exception) -> None:
         store.upload_error = failure
+
+    def fail_s3_download(failure: Exception) -> None:
+        store.download_error = failure
 
     return ArchiveAdapter(
         client=S3ArchiveClient(store=store),
         location=s3_location,
         fail_upload=fail_s3_upload,
+        fail_download=fail_s3_download,
+        foreign_location=filesystem_foreign_location,
     )

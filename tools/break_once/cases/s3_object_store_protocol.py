@@ -18,7 +18,7 @@ CASES: tuple[Case, ...] = (
                 "    def fput_object(self, bucket: str, object_name: str, file_path: str) -> None:",
             ),
         ),
-        tests_in(T_S3, "test_file_upload_and_download_round_trip"),
+        tests_in(T_S3, "test_location_is_split_into_bucket_and_key"),
     ),
 )
 
