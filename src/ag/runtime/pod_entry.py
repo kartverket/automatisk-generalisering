@@ -22,6 +22,8 @@ from ag.runtime.compose import arcpy_ports, build_toolbox
 from ag.runtime.env import read_settings
 from ag.runtime.stage_entry import run_stage
 from ag.runtime.stage_ref import resolve
+
+# MinIO must load expat before ArcPy loads its older bundled version.
 from ag.runtime.storage import archive_client
 
 
