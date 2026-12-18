@@ -52,6 +52,14 @@ tests.support.memory module
    :show-inheritance:
    :undoc-members:
 
+tests.support.ports module
+--------------------------
+
+.. automodule:: tests.support.ports
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 tests.support.wkb module
 ------------------------
 

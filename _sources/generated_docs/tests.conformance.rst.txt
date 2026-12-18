@@ -4,10 +4,26 @@ tests.conformance package
 Submodules
 ----------
 
+tests.conformance.cells module
+------------------------------
+
+.. automodule:: tests.conformance.cells
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 tests.conformance.conftest module
 ---------------------------------
 
 .. automodule:: tests.conformance.conftest
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+tests.conformance.test\_cells module
+------------------------------------
+
+.. automodule:: tests.conformance.test_cells
    :members:
    :show-inheritance:
    :undoc-members:
