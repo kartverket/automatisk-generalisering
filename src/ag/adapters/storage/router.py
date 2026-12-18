@@ -21,7 +21,11 @@ from ag.ports.errors import StorageError
 
 
 class StorageRouter:
-    """Routes S3 locations to the object store and all others to the filesystem."""
+    """Routes S3 locations to the object store and all others to the filesystem.
+
+    Entry composition rejects S3 roots without object-store settings as a `SettingsError`.
+    The router retains a `StorageError` guard for misuse that bypasses that validation.
+    """
 
     def __init__(
         self, *, filesystem: ArchiveClient, s3: ArchiveClient | None = None
@@ -43,7 +47,7 @@ class StorageRouter:
         )
 
     def _client_for(self, location: Location, *, method: str) -> ArchiveClient:
-        """Selects the adapter, raising `StorageError` if S3 has no composed client."""
+        """Selects an adapter, guarding against S3 use that bypassed entry validation."""
         if not location.startswith(S3_SCHEME):
             return self._filesystem
         if self._s3 is None:
