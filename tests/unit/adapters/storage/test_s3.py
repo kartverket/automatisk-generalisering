@@ -243,6 +243,26 @@ def test_local_archive_failure_is_translated(
 
     assert caught.value.__cause__ is failure
     assert caught.value.context.method == "upload"
-    assert caught.value.context.tool == "fput_object"
+    assert caught.value.context.tool == "make_archive"
     assert caught.value.context.tool_messages == ("disk full",)
     assert fake_minio.upload_calls == []
+
+
+def test_corrupt_archive_failure_is_reported_as_unpacking(
+    archive_client: S3ArchiveClient, fake_minio: FakeMinio, tmp_path: Path
+) -> None:
+    archive = tmp_path / "corrupt.zip"
+    with zipfile.ZipFile(archive, "w") as zipped:
+        zipped.writestr("table", "table data")
+    damaged = bytearray(archive.read_bytes())
+    damaged[damaged.index(b"table data")] ^= 0xFF
+    fake_minio.objects[("products", "run/database.gdb")] = bytes(damaged)
+
+    with pytest.raises(StorageError) as caught:
+        archive_client.download(
+            location="s3://products/run/database.gdb",
+            local_path=str(tmp_path / "restore"),
+        )
+
+    assert caught.value.context.method == "download"
+    assert caught.value.context.tool == "unpack_archive"

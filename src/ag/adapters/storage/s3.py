@@ -50,6 +50,7 @@ class S3ArchiveClient:
 
     def upload(self, *, local_path: str, location: Location) -> None:
         """Uploads a file directly or packs a directory into one object."""
+        method = "upload"
         bucket, object_name = _bucket_and_object(location)
         source = Path(local_path)
         if not source.exists():
@@ -58,53 +59,102 @@ class S3ArchiveClient:
                 context=ErrorContext(handle=local_path),
             )
 
-        try:
-            if source.is_dir():
-                with tempfile.TemporaryDirectory() as temporary_directory:
-                    archive_path = shutil.make_archive(
-                        base_name=str(Path(temporary_directory) / "directory"),
-                        format="zip",
-                        root_dir=str(source),
-                    )
-                    self.client.fput_object(
-                        bucket,
-                        object_name,
-                        archive_path,
-                    )
-            else:
-                self.client.fput_object(bucket, object_name, local_path)
-        except MinioException as error:
-            raise _storage_error(
-                method="upload", tool="fput_object", error=error
-            ) from error
-        except (OSError, shutil.Error) as error:
-            raise _storage_error(
-                method="upload", tool="fput_object", error=error
-            ) from error
+        if source.is_dir():
+            with tempfile.TemporaryDirectory() as temporary_directory:
+                archive_path = self._make_archive(
+                    base_name=str(Path(temporary_directory) / "directory"),
+                    format="zip",
+                    root_dir=str(source),
+                    method=method,
+                )
+                self._upload_object(
+                    bucket=bucket,
+                    object_name=object_name,
+                    local_path=archive_path,
+                    method=method,
+                )
+        else:
+            self._upload_object(
+                bucket=bucket,
+                object_name=object_name,
+                local_path=local_path,
+                method=method,
+            )
 
     def download(self, *, location: Location, local_path: str) -> None:
         """Downloads one object and unpacks it when the object is a ZIP archive."""
+        method = "download"
         bucket, object_name = _bucket_and_object(location)
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            downloaded = Path(temporary_directory) / "object"
+            self._download_object(
+                bucket=bucket,
+                object_name=object_name,
+                local_path=str(downloaded),
+                method="download",
+            )
+            target = Path(local_path)
+            if zipfile.is_zipfile(downloaded):
+                extracted = Path(temporary_directory) / "directory"
+                extracted.mkdir()
+                self._unpack_archive(
+                    filename=str(downloaded),
+                    extract_dir=str(extracted),
+                    format="zip",
+                    method="download",
+                )
+                self._remove_and_move(extracted, target, method=method)
+            else:
+                self._remove_and_move(downloaded, target, method=method)
+
+    def _upload_object(
+        self, *, bucket: str, object_name: str, local_path: str, method: str
+    ) -> None:
         try:
-            with tempfile.TemporaryDirectory() as temporary_directory:
-                downloaded = Path(temporary_directory) / "object"
-                self.client.fget_object(bucket, object_name, str(downloaded))
-                target = Path(local_path)
-                if zipfile.is_zipfile(downloaded):
-                    extracted = Path(temporary_directory) / "directory"
-                    extracted.mkdir()
-                    shutil.unpack_archive(str(downloaded), str(extracted), format="zip")
-                    _remove_local(target)
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.move(str(extracted), str(target))
-                else:
-                    _remove_local(target)
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(downloaded, target)
-        except (MinioException, OSError, shutil.Error, zipfile.BadZipFile) as error:
+            self.client.fput_object(bucket, object_name, local_path)
+        except (MinioException, OSError) as error:
             raise _storage_error(
-                method="download", tool="fget_object", error=error
+                method=method, tool="fput_object", error=error
             ) from error
+
+    def _download_object(
+        self, *, bucket: str, object_name: str, local_path: str, method: str
+    ) -> None:
+        try:
+            self.client.fget_object(bucket, object_name, local_path)
+        except (MinioException, OSError) as error:
+            raise _storage_error(
+                method=method, tool="fget_object", error=error
+            ) from error
+
+    def _make_archive(
+        self, *, base_name: str, format: str, root_dir: str, method: str
+    ) -> str:
+        try:
+            return shutil.make_archive(base_name, format, root_dir)
+        except OSError as error:
+            raise _storage_error(
+                method=method, tool="make_archive", error=error
+            ) from error
+
+    def _unpack_archive(
+        self, *, filename: str, extract_dir: str, format: str, method: str
+    ) -> None:
+        try:
+            shutil.unpack_archive(filename, extract_dir, format)
+        except (OSError, zipfile.BadZipFile) as error:
+            raise _storage_error(
+                method=method, tool="unpack_archive", error=error
+            ) from error
+
+    def _remove_and_move(self, src: Path, dst: Path, method: str) -> None:
+        _remove_local(dst)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            shutil.move(src, dst)
+        except OSError as error:
+            raise _storage_error(method=method, tool="move", error=error) from error
 
 
 def _bucket_and_object(location: Location) -> tuple[str, str]:
