@@ -179,7 +179,7 @@ ignore_imports =
     ag.adapters.networkx.graph_ops -> networkx
     ag.adapters.** -> shapely
     ag.adapters.** -> boto3
-    ag.adapters.** -> minio
+    ag.adapters.storage.s3 -> minio
     ag.adapters.** -> google
 unmatched_ignore_imports_alerting = none
 

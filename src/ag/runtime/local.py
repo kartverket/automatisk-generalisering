@@ -10,9 +10,9 @@ How: the command line becomes settings overrides keyed by the variable names in
 payload root and the run-scratch root are three directories under `--root`, the run id
 defaults to `DEFAULT_RUN_ID`, and `--keep-scratch` sets the flag. The ports go through the
 same `build_toolbox` as the pod's, and the stage runs through the same `run_stage`, with
-the filesystem archive client over the run-scratch directory. Nothing here asks where it
-runs. A stage with inputs stops at the input check: nothing on the fake's command line
-puts a dataset into the stage workspace.
+the storage router, which routes filesystem locations locally and configured S3 locations
+to the object store. Nothing here asks where it runs. A stage with inputs stops at the
+input check: nothing on the fake's command line puts a dataset into the stage workspace.
 
 Why: a developer without the engine runs a stage's declarations and port-call sequence
 from the same entry shape the pod uses (ADR-0018 Direction 6, AR-D11, AR-D25).
@@ -30,7 +30,6 @@ from ag.adapters.fakes.memory.cartographic_ops import MemoryCartographicOps
 from ag.adapters.fakes.memory.geometry_ops import MemoryGeometryOps
 from ag.adapters.fakes.memory.store import MemoryStore
 from ag.adapters.fakes.memory.table_ops import MemoryTableOps
-from ag.adapters.storage.filesystem import FilesystemArchiveClient
 from ag.runtime.compose import NoGraphOps, PortSet, build_toolbox
 from ag.runtime.env import (
     FALSE,
@@ -44,6 +43,7 @@ from ag.runtime.env import (
 )
 from ag.runtime.stage_entry import run_stage
 from ag.runtime.stage_ref import resolve
+from ag.runtime.storage import archive_client
 
 DEFAULT_RUN_ID = "local"
 """The run id when the command line gives none."""
@@ -114,7 +114,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     stage = resolve(options.stage)
     toolbox = build_toolbox(ports=memory_ports(MemoryStore()))
     run_stage(
-        stage, settings=settings, toolbox=toolbox, archive=FilesystemArchiveClient()
+        stage, settings=settings, toolbox=toolbox, archive=archive_client(settings)
     )
 
 

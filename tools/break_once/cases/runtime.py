@@ -13,11 +13,14 @@ ENV = "src/ag/runtime/env.py"
 STAGE_ENTRY = "src/ag/runtime/stage_entry.py"
 COMPOSE = "src/ag/runtime/compose.py"
 LOCAL = "src/ag/runtime/local.py"
+STORAGE = "src/ag/runtime/storage.py"
+POD_ENTRY = "src/ag/runtime/pod_entry.py"
 FILESYSTEM = "src/ag/adapters/storage/filesystem.py"
 T_STAGE_REF = "tests/unit/runtime/test_stage_ref.py"
 T_ENV = "tests/unit/runtime/test_env.py"
 T_STAGE_ENTRY = "tests/unit/runtime/test_stage_entry.py"
 T_LOCAL = "tests/unit/runtime/test_local.py"
+T_POD = "tests/unit/runtime/test_pod.py"
 T_FILESYSTEM = "tests/unit/adapters/storage/test_filesystem.py"
 T_CONTRACTS = "tests/static/test_import_contracts.py"
 
@@ -288,6 +291,35 @@ CASES: tuple[Case, ...] = (
             ),
         ),
         tests_in(T_ENV, "test_the_keys_are_absent_from_the_repr"),
+    ),
+    Case(
+        "R25",
+        "an S3 root accepted without object-store settings",
+        STORAGE,
+        (
+            (
+                "            if root.startswith(S3_SCHEME):\n",
+                "            if False:\n",
+            ),
+        ),
+        tests_in(
+            "tests/unit/runtime/test_storage.py",
+            "test_s3_roots_require_object_store_settings",
+        ),
+    ),
+    Case(
+        "R26",
+        "the object-store module imported after opening the ArcPy session",
+        POD_ENTRY,
+        (
+            ("from ag.runtime.storage import archive_client\n", ""),
+            (
+                "    toolbox = build_toolbox(ports=arcpy_ports())\n",
+                "    toolbox = build_toolbox(ports=arcpy_ports())\n"
+                "    from ag.runtime.storage import archive_client\n",
+            ),
+        ),
+        tests_in(T_POD, "test_storage_dependencies_load_before_opening_the_session"),
     ),
     Case(
         "R21",
