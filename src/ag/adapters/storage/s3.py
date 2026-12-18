@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from minio import Minio
-from minio.error import MinioException
+from minio.error import MinioException, S3Error
 
 from ag.core.errors import ErrorContext, fill_context
 from ag.core.types import Location
@@ -93,6 +93,7 @@ class S3ArchiveClient:
             self._download_object(
                 bucket=bucket,
                 object_name=object_name,
+                location=location,
                 local_path=str(downloaded),
                 method="download",
             )
@@ -125,7 +126,13 @@ class S3ArchiveClient:
             ) from error
 
     def _download_object(
-        self, *, bucket: str, object_name: str, local_path: str, method: str
+        self,
+        *,
+        bucket: str,
+        object_name: str,
+        location: Location,
+        local_path: str,
+        method: str,
     ) -> None:
         try:
             self.store.fget_object(
@@ -133,6 +140,15 @@ class S3ArchiveClient:
                 object_name=object_name,
                 file_path=local_path,
             )
+        except S3Error as error:
+            if error.code == "NoSuchKey":
+                raise PortContractError(
+                    f"nothing is at {location!r}; a download needs an object there.",
+                    context=ErrorContext(handle=location),
+                ) from error
+            raise _storage_error(
+                method=method, tool="fget_object", error=error
+            ) from error
         except (MinioException, OSError) as error:
             raise _storage_error(
                 method=method, tool="fget_object", error=error

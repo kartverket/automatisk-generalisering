@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from ag.ports.errors import PortContractError
 from tests.conformance.conftest import ArchiveAdapter
 
 
@@ -47,3 +50,16 @@ def test_directory_transfer_preserves_tree(
 
     assert listing(restored) == listing(source)
     assert listing(restored) == {"nested", "nested/feature", "table"}
+
+
+def test_downloading_a_missing_location_is_a_contract_error(
+    archive_adapter: ArchiveAdapter, tmp_path: Path
+) -> None:
+    location = archive_adapter.location("missing")
+
+    with pytest.raises(PortContractError) as caught:
+        archive_adapter.client.download(
+            location=location, local_path=str(tmp_path / "restored")
+        )
+
+    assert caught.value.context.handle == location

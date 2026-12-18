@@ -6,7 +6,8 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from minio.error import MinioException
+from minio.error import MinioException, S3Error
+from urllib3.response import HTTPResponse
 
 import ag.adapters.storage.s3 as s3
 from ag.adapters.storage.s3 import S3ArchiveClient
@@ -191,6 +192,19 @@ def test_upload_rejects_a_missing_local_path(
     assert fake_minio.upload_calls == []
 
 
+def test_downloading_a_missing_object_is_a_contract_error(
+    archive_client: S3ArchiveClient, fake_minio: FakeMinio, tmp_path: Path
+) -> None:
+    location = "s3://products/run/missing"
+
+    with pytest.raises(PortContractError) as caught:
+        archive_client.download(location=location, local_path=str(tmp_path / "target"))
+
+    assert caught.value.context.handle == location
+    assert isinstance(caught.value.__cause__, S3Error)
+    assert caught.value.__cause__.code == "NoSuchKey"
+
+
 @pytest.mark.parametrize(
     ("operation", "expected_method", "expected_tool"),
     [
@@ -228,6 +242,29 @@ def test_object_store_failures_are_translated_with_context(
     assert caught.value.context.method == expected_method
     assert caught.value.context.tool == expected_tool
     assert caught.value.context.tool_messages == ("service unavailable",)
+
+
+def test_other_s3_errors_are_storage_errors(
+    archive_client: S3ArchiveClient, fake_minio: FakeMinio, tmp_path: Path
+) -> None:
+    failure = S3Error(
+        response=HTTPResponse(),
+        code="AccessDenied",
+        message="Access denied.",
+        resource="/products/run/object",
+        request_id="",
+        host_id="",
+    )
+    fake_minio.download_error = failure
+
+    with pytest.raises(StorageError) as caught:
+        archive_client.download(
+            location="s3://products/run/object", local_path=str(tmp_path / "target")
+        )
+
+    assert caught.value.__cause__ is failure
+    assert caught.value.context.method == "download"
+    assert caught.value.context.tool == "fget_object"
 
 
 def test_local_archive_failure_is_translated(

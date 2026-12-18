@@ -6,6 +6,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from minio.error import S3Error
+from urllib3.response import HTTPResponse
+
 
 @dataclass
 class FakeMinio:
@@ -29,7 +32,19 @@ class FakeMinio:
         self.download_calls.append((bucket_name, object_name))
         if self.download_error is not None:
             raise self.download_error
-        Path(file_path).write_bytes(self.objects[(bucket_name, object_name)])
+        key = (bucket_name, object_name)
+        if key not in self.objects:
+            raise S3Error(
+                response=HTTPResponse(),
+                code="NoSuchKey",
+                message="The specified key does not exist.",
+                resource=f"/{bucket_name}/{object_name}",
+                request_id="",
+                host_id="",
+                bucket_name=bucket_name,
+                object_name=object_name,
+            )
+        Path(file_path).write_bytes(self.objects[key])
 
 
 if TYPE_CHECKING:
