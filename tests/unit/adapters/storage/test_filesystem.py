@@ -5,12 +5,14 @@ source refused.
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
 
+from ag.adapters.storage import filesystem
 from ag.adapters.storage.filesystem import FilesystemArchiveClient
-from ag.ports.errors import PortContractError
+from ag.ports.errors import PortContractError, StorageError
 
 
 def tree(root: Path) -> Path:
@@ -91,3 +93,46 @@ def test_a_missing_source_is_refused(tmp_path: Path) -> None:
         )
 
     assert not (tmp_path / "t").exists()
+
+
+@pytest.mark.parametrize("method", ["upload", "download"])
+@pytest.mark.parametrize(
+    ("is_directory", "error_type", "message"),
+    [
+        (False, OSError, "disk full"),
+        (True, shutil.Error, "copy failed"),
+    ],
+)
+def test_copy_errors_are_reported_as_storage_failures(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    method: str,
+    is_directory: bool,
+    error_type: type[OSError],
+    message: str,
+) -> None:
+    source = tmp_path / "source"
+    if is_directory:
+        source.mkdir()
+    else:
+        source.write_text("data", encoding="utf-8")
+    target = tmp_path / "destination"
+    failure = error_type(message)
+
+    def fail_copy(_source: str, _target: str, **_kwargs: object) -> str:
+        raise failure
+
+    copy_function = "copytree" if is_directory else "copy2"
+    monkeypatch.setattr(filesystem.shutil, copy_function, fail_copy)
+    client = FilesystemArchiveClient()
+
+    with pytest.raises(StorageError) as caught:
+        if method == "upload":
+            client.upload(local_path=str(source), location=str(target))
+        else:
+            client.download(location=str(source), local_path=str(target))
+
+    assert caught.value.__cause__ is failure
+    assert caught.value.context.method == method
+    assert caught.value.context.tool == "copy"
+    assert caught.value.context.tool_messages == (message,)

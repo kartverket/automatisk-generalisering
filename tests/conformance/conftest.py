@@ -35,6 +35,7 @@ from ag.adapters.fakes.memory.geometry_ops import MemoryGeometryOps
 from ag.adapters.fakes.memory.store import MemoryStore
 from ag.adapters.fakes.memory.table_ops import MemoryTableOps
 from ag.adapters.fakes.memory.table_ops.catalog import WORKSPACE_TOOL
+from ag.adapters.storage import filesystem
 from ag.adapters.storage.filesystem import FilesystemArchiveClient
 from ag.adapters.storage.s3 import S3ArchiveClient
 from ag.core.handles import ScratchHandle
@@ -52,10 +53,11 @@ from tests.support.fake_minio import FakeMinio
 
 @dataclass(frozen=True)
 class ArchiveAdapter:
-    """An archive port instance and a location suitable for its storage system."""
+    """An archive port instance, location builder and upload-failure injector."""
 
     client: ArchiveClient
     location: Callable[[str], Location]
+    fail_upload: Callable[[Exception], None]
 
 
 class Adapter(Protocol):
@@ -255,6 +257,7 @@ def adapter(request: pytest.FixtureRequest, tmp_path: Path) -> Adapter:
 def archive_adapter(
     request: pytest.FixtureRequest,
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> ArchiveAdapter:
     """The storage adapter under test, with a matching location builder."""
     if request.param == "filesystem":
@@ -262,9 +265,16 @@ def archive_adapter(
         def filesystem_location(name: str) -> Location:
             return str(tmp_path / name)
 
+        def fail_filesystem_upload(failure: Exception) -> None:
+            def fail_copy(_source: str, _target: str, **_kwargs: object) -> str:
+                raise failure
+
+            monkeypatch.setattr(filesystem.shutil, "copy2", fail_copy)
+
         return ArchiveAdapter(
             client=FilesystemArchiveClient(),
             location=filesystem_location,
+            fail_upload=fail_filesystem_upload,
         )
 
     store = FakeMinio()
@@ -272,7 +282,11 @@ def archive_adapter(
     def s3_location(name: str) -> Location:
         return f"s3://conformance/{name}"
 
+    def fail_s3_upload(failure: Exception) -> None:
+        store.upload_error = failure
+
     return ArchiveAdapter(
         client=S3ArchiveClient(store=store),
         location=s3_location,
+        fail_upload=fail_s3_upload,
     )

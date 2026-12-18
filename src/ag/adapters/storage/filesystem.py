@@ -22,9 +22,9 @@ import re
 import shutil
 from typing import TYPE_CHECKING
 
-from ag.core.errors import ErrorContext
+from ag.core.errors import ErrorContext, fill_context
 from ag.core.types import Location
-from ag.ports.errors import PortContractError
+from ag.ports.errors import PortContractError, StorageError
 
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://")
 """A URL scheme at the start of a location, which no filesystem path carries."""
@@ -34,10 +34,10 @@ class FilesystemArchiveClient:
     """Copies files and directory trees between a local path and a filesystem location."""
 
     def upload(self, *, local_path: str, location: Location) -> None:
-        _copy(source=local_path, target=_path_of(location))
+        _copy(source=local_path, target=_path_of(location), method="upload")
 
     def download(self, *, location: Location, local_path: str) -> None:
-        _copy(source=_path_of(location), target=local_path)
+        _copy(source=_path_of(location), target=local_path, method="download")
 
 
 def _path_of(location: Location, /) -> str:
@@ -51,7 +51,7 @@ def _path_of(location: Location, /) -> str:
     return location
 
 
-def _copy(*, source: str, target: str) -> None:
+def _copy(*, source: str, target: str, method: str) -> None:
     """`source`, a file or a directory tree, copied to `target`, which is replaced."""
     if not os.path.lexists(source):
         raise PortContractError(
@@ -62,10 +62,20 @@ def _copy(*, source: str, target: str) -> None:
     parent = os.path.dirname(target)
     if parent:
         os.makedirs(parent, exist_ok=True)
-    if os.path.isdir(source):
-        shutil.copytree(source, target, symlinks=True)
-    else:
-        shutil.copy2(source, target)
+    try:
+        if os.path.isdir(source):
+            shutil.copytree(source, target, symlinks=True)
+        else:
+            shutil.copy2(source, target)
+    except (OSError, shutil.Error) as error:
+        storage_error = StorageError(f"Filesystem copy failed: {error}")
+        fill_context(
+            storage_error,
+            method=method,
+            tool="copy",
+            tool_messages=str(error),
+        )
+        raise storage_error from error
 
 
 def _remove(path: str, /) -> None:

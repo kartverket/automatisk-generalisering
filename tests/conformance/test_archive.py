@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from ag.ports.errors import PortContractError
+from ag.ports.errors import PortContractError, StorageError
 from tests.conformance.conftest import ArchiveAdapter
 
 
@@ -63,3 +63,22 @@ def test_downloading_a_missing_location_is_a_contract_error(
         )
 
     assert caught.value.context.handle == location
+
+
+def test_upload_storage_failure_preserves_cause(
+    archive_adapter: ArchiveAdapter, tmp_path: Path
+) -> None:
+    source = tmp_path / "source" / "manifest.json"
+    source.parent.mkdir()
+    source.write_text("data", encoding="utf-8")
+    location = archive_adapter.location("manifest.json")
+    failure = OSError("disk full")
+    archive_adapter.fail_upload(failure)
+
+    with pytest.raises(StorageError) as caught:
+        archive_adapter.client.upload(local_path=str(source), location=location)
+
+    assert caught.value.__cause__ is failure
+    assert caught.value.context.method == "upload"
+    assert caught.value.context.tool is not None
+    assert caught.value.context.tool_messages == ("disk full",)
