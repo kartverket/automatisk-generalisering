@@ -35,7 +35,7 @@ from ag.core.findings import Finding, Severity
 from ag.core.handles import ScratchHandle, namespace_of
 from ag.core.pipeline import Stage, StageRegistry
 from ag.core.policy import ClassificationRule, ScaleRanking
-from ag.core.types import CallIdentity, PipelineKey
+from ag.core.types import CallIdentity, Location, PipelineKey
 
 
 def _error(where: str, message: str) -> Finding:
@@ -71,6 +71,7 @@ def validate(
     findings.extend(check_derived_names_unique(registry))
     findings.extend(check_one_producer(registry))
     findings.extend(check_one_publisher_per_identity(registry))
+    findings.extend(check_unique_locations(registry))
     findings.extend(check_origin_is_reachable(registry))
     findings.extend(check_no_self_read(registry))
     return findings
@@ -307,6 +308,51 @@ def check_one_publisher_per_identity(registry: StageRegistry) -> list[Finding]:
         )
         for identity, pipelines in publishers.items()
         if len(pipelines) > 1
+    ]
+
+
+def _location_key(location: Location) -> str:
+    """The form two locations are compared in: a trailing slash and letter case do not
+    make a different location."""
+    return location.rstrip("/").casefold()
+
+
+def _declared_roots(registry: StageRegistry) -> list[OriginRoot]:
+    """Every source and product the registry reaches, each object once."""
+    roots: dict[OriginRoot, None] = {}
+    for stage in registry.stages:
+        for obj in stage.consumes():
+            roots.update(dict.fromkeys(origin_roots(obj)))
+        for produced in stage.produces():
+            roots.update(dict.fromkeys(produced.origin))
+    for pipeline in registry.pipelines.values():
+        roots.update(dict.fromkeys(publish.identity for publish in pipeline.publishes))
+    return list(roots)
+
+
+def check_unique_locations(registry: StageRegistry) -> list[Finding]:
+    """No two declared sources or products share a location.
+
+    Why: `ExternalSource` and `ProductIdentity` have identity equality, so the
+    one-publisher check cannot see two separately declared identities at one location,
+    and the second stage to upload overwrites the first one's data with no lock and no
+    error. Sources are compared too: a product at a source's location overwrites its
+    input, and two sources there are one dataset declared twice, which can disagree on
+    classification. Locations are compared without a trailing slash and without regard
+    to case. Sees only what the registry reaches: a declaration nothing publishes or
+    reads cannot be written to.
+    """
+    by_location: dict[str, list[OriginRoot]] = {}
+    for root in _declared_roots(registry):
+        by_location.setdefault(_location_key(root.location), []).append(root)
+    return [
+        _error(
+            location,
+            f"declared more than once at this location: {sorted(map(repr, roots))}; "
+            "the second to be written would overwrite the first",
+        )
+        for location, roots in by_location.items()
+        if len(roots) > 1
     ]
 
 
