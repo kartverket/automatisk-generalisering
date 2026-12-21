@@ -16,7 +16,7 @@ from ag.adapters.storage.filesystem import FilesystemArchiveClient
 from ag.adapters.storage.router import StorageRouter
 from ag.adapters.storage.s3 import S3_SCHEME, connect
 from ag.ports.archive import ArchiveClient
-from ag.runtime.env import PAYLOAD_ROOT, RUN_SCRATCH_ROOT, Settings
+from ag.runtime.env import ROOT_VARIABLES, Settings
 from ag.runtime.errors import SettingsError
 
 
@@ -24,10 +24,8 @@ def archive_client(settings: Settings) -> ArchiveClient:
     """Composes storage adapters from settings; the router selects by location scheme."""
     object_store = settings.object_store
     if object_store is None:
-        for name, root in (
-            (PAYLOAD_ROOT, settings.roots.payloads),
-            (RUN_SCRATCH_ROOT, settings.roots.run_scratch),
-        ):
+        for root_field, name in ROOT_VARIABLES.items():
+            root = getattr(settings.roots, root_field)
             if root.startswith(S3_SCHEME):
                 raise SettingsError(
                     f"{name} uses an {S3_SCHEME} root but object-store settings "
