@@ -11,11 +11,13 @@ HANDLES = "src/ag/core/handles.py"
 TYPES = "src/ag/core/types.py"
 ERRORS = "src/ag/core/errors.py"
 PIPELINE = "src/ag/core/pipeline.py"
+VALIDATION = "src/ag/core/validation.py"
 T_OPS = "tests/unit/core/test_operation_classification.py"
 T_HANDLES = "tests/unit/core/test_handles.py"
 T_TYPES = "tests/unit/core/test_types.py"
 T_ERRORS = "tests/unit/core/test_errors.py"
 T_PIPELINE = "tests/unit/core/test_pipeline.py"
+T_VALIDATION = "tests/unit/core/test_validation.py"
 
 CASES: tuple[Case, ...] = (
     Case(
@@ -573,6 +575,40 @@ CASES: tuple[Case, ...] = (
         PIPELINE,
         (("        if call in identities:", "        if False:"),),
         tests_in(T_PIPELINE, "test_the_same_call_object_listed_twice_is_refused"),
+    ),
+    Case(
+        "V1",
+        "locations compared as written, without folding slash and case",
+        VALIDATION,
+        (('    return location.rstrip("/").casefold()', "    return location"),),
+        tests_in(
+            T_VALIDATION,
+            "test_two_products_at_one_location_are_reported_even_when_spelled_differently",
+        ),
+    ),
+    Case(
+        "V2",
+        "a source reached only as a derived object's origin not compared",
+        VALIDATION,
+        (
+            (
+                "            roots.update(dict.fromkeys(produced.origin))",
+                "            pass",
+            ),
+        ),
+        tests_in(T_VALIDATION, "test_two_sources_at_one_location_are_reported"),
+    ),
+    Case(
+        "V3",
+        "a product at a source's location accepted",
+        VALIDATION,
+        (
+            (
+                "    return list(roots)",
+                "    return [r for r in roots if isinstance(r, ProductIdentity)]",
+            ),
+        ),
+        tests_in(T_VALIDATION, "test_a_product_at_a_sources_location_is_reported"),
     ),
 )
 

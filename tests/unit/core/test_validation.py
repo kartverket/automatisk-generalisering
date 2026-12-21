@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from ag.core.data_objects import Derived
+from ag.core.data_objects import Derived, ExternalSource, ProductIdentity
 from ag.core.findings import Finding, Severity
 from ag.core.handles import In, handle, namespace_of
 from ag.core.operations import OperationCall, operation
@@ -23,7 +23,7 @@ from ag.core.pipeline import (
     StageOutput,
     flatten,
 )
-from ag.core.types import InputRole, ObjectName, Scale
+from ag.core.types import Classification, InputRole, ObjectName, Scale
 from ag.core.validation import (
     check_derived_names_unique,
     check_no_coarser_input,
@@ -39,6 +39,7 @@ from ag.core.validation import (
     check_stage_io_is_wired,
     check_stage_tags_match_pipeline,
     check_stage_uses_own_handles,
+    check_unique_locations,
     validate,
     warn_unused_handles,
 )
@@ -275,6 +276,58 @@ def test_a_pipeline_reading_what_it_publishes_is_reported() -> None:
     [finding] = check_no_self_read(flatten((pipeline,)))
     assert finding.where == THIN
     assert "which this pipeline publishes" in finding.message
+
+
+def _publishing(location: str, dataset: str = "Other") -> Pipeline:
+    """A stage-less pipeline publishing a fresh identity at `location`."""
+    identity = ProductIdentity(scale=Scale.N50, dataset=dataset, location=location)
+    return Pipeline(
+        scale=Scale.N50,
+        object_name=ObjectName.ROAD,
+        stages=(),
+        publishes=(
+            Publish(
+                obj=Derived(f"{dataset}_d", origin=(ex.ROADS_RAW,)), identity=identity
+            ),
+        ),
+    )
+
+
+def test_two_products_at_one_location_are_reported_even_when_spelled_differently() -> (
+    None
+):
+    registry = flatten((ex.ROAD_N100, _publishing("/Products/N100/road/")))
+    [finding] = check_unique_locations(registry)
+    assert finding.where == "/products/n100/road"
+    assert "ProductIdentity(n50/Other)" in finding.message
+    assert "ProductIdentity(n100/Road)" in finding.message
+
+
+def test_a_product_at_a_sources_location_is_reported() -> None:
+    registry = flatten((ex.ROAD_N100, _publishing("/archive/roads")))
+    [finding] = check_unique_locations(registry)
+    assert finding.where == "/archive/roads"
+    assert repr(ex.ROADS_RAW) in finding.message
+
+
+def test_two_sources_at_one_location_are_reported() -> None:
+    duplicate = ExternalSource(
+        dataset="RoadCopy",
+        scale=Scale.RAW,
+        location="/archive/roads",
+        classification=Classification.PREM_ONLY,
+    )
+    stage = _stage(
+        outputs=(
+            StageOutput(
+                obj=Derived("copy", origin=(duplicate,)), handle=ex.Thinning.thinned
+            ),
+        ),
+        operations=(_thin(),),
+    )
+    registry = flatten((ex.ROAD_N100, ex.BUILDING_N100, _road_pipeline(stage)))
+    [finding] = check_unique_locations(registry)
+    assert repr(duplicate) in finding.message
 
 
 def test_the_three_unimplemented_checks_say_so() -> None:
