@@ -12,6 +12,22 @@ tests.unit.adapters.storage.test\_filesystem module
    :show-inheritance:
    :undoc-members:
 
+tests.unit.adapters.storage.test\_router module
+-----------------------------------------------
+
+.. automodule:: tests.unit.adapters.storage.test_router
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+tests.unit.adapters.storage.test\_s3 module
+-------------------------------------------
+
+.. automodule:: tests.unit.adapters.storage.test_s3
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 Module contents
 ---------------
 

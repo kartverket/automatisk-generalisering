@@ -60,6 +60,14 @@ tests.unit.runtime.test\_stage\_ref module
    :show-inheritance:
    :undoc-members:
 
+tests.unit.runtime.test\_storage module
+---------------------------------------
+
+.. automodule:: tests.unit.runtime.test_storage
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 Module contents
 ---------------
 

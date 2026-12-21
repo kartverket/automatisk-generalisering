@@ -28,6 +28,14 @@ tests.support.fake\_arcpy module
    :show-inheritance:
    :undoc-members:
 
+tests.support.fake\_minio module
+--------------------------------
+
+.. automodule:: tests.support.fake_minio
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 tests.support.gdb\_cases module
 -------------------------------
 

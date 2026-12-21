@@ -20,6 +20,14 @@ tests.conformance.conftest module
    :show-inheritance:
    :undoc-members:
 
+tests.conformance.test\_archive module
+--------------------------------------
+
+.. automodule:: tests.conformance.test_archive
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 tests.conformance.test\_cells module
 ------------------------------------
 
