@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from minio.error import MinioException, S3Error
+from urllib3.exceptions import ProtocolError
 from urllib3.response import HTTPResponse
 
 import ag.adapters.storage.s3 as s3
@@ -149,6 +150,14 @@ def test_downloading_a_missing_object_is_a_contract_error(
         ("download", "download", "fget_object"),
     ],
 )
+@pytest.mark.parametrize(
+    "failure",
+    [
+        MinioException("service unavailable"),
+        ProtocolError("connection aborted"),
+    ],
+    ids=["minio", "urllib3"],
+)
 def test_object_store_failures_are_translated_with_context(
     archive_client: S3ArchiveClient,
     fake_minio: FakeMinio,
@@ -156,8 +165,8 @@ def test_object_store_failures_are_translated_with_context(
     operation: str,
     expected_method: str,
     expected_tool: str,
+    failure: Exception,
 ) -> None:
-    failure = MinioException("service unavailable")
     source = tmp_path / "source"
     source.write_text("data", encoding="utf-8")
 
@@ -178,7 +187,7 @@ def test_object_store_failures_are_translated_with_context(
     assert caught.value.__cause__ is failure
     assert caught.value.context.method == expected_method
     assert caught.value.context.tool == expected_tool
-    assert caught.value.context.tool_messages == ("service unavailable",)
+    assert caught.value.context.tool_messages == (str(failure),)
 
 
 def test_other_s3_errors_are_storage_errors(

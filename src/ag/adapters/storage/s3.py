@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from minio import Minio
 from minio.error import MinioException, S3Error
+from urllib3.exceptions import HTTPError  # Transitive dependency of minio.
 
 from ag.core.errors import ErrorContext, fill_context
 from ag.core.types import Location
@@ -120,7 +121,7 @@ class S3ArchiveClient:
                 object_name=object_name,
                 file_path=local_path,
             )
-        except (MinioException, OSError) as error:
+        except (MinioException, HTTPError, OSError) as error:
             raise _storage_error(
                 method=method, tool="fput_object", error=error
             ) from error
@@ -149,7 +150,7 @@ class S3ArchiveClient:
             raise _storage_error(
                 method=method, tool="fget_object", error=error
             ) from error
-        except (MinioException, OSError) as error:
+        except (MinioException, HTTPError, OSError) as error:
             raise _storage_error(
                 method=method, tool="fget_object", error=error
             ) from error
