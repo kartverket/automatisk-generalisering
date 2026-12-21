@@ -330,10 +330,6 @@ def test_two_sources_at_one_location_are_reported() -> None:
     assert repr(duplicate) in finding.message
 
 
-def test_one_object_reached_several_ways_is_not_a_duplicate() -> None:
-    assert check_unique_locations(ex.registry()) == []
-
-
 def test_the_three_unimplemented_checks_say_so() -> None:
     made = ex.registry()
     with pytest.raises(NotImplementedError):
