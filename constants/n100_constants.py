@@ -150,6 +150,7 @@ class FieldNames(Enum):
         "vegkategori",
         "vegnummer",
         "motorvegtype",
+        "veldikeh",
         "vegklasse",
         "rutemerking",
         "medium",
