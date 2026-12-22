@@ -33,6 +33,14 @@ def merge_divided_roads(obj_lim: int, radius: int):
         reference_field="VEGNUMMER",
     )
 
+    # Exclude anleggsveier from merge
+    arcpy.management.CalculateField(
+        in_table=Road_N100.data_preparation___thin_road_sti_output___n100_road.value,
+        field="merge_divided_id",
+        expression="0 if !vegstatus! == 'A' else !merge_divided_id!",
+        expression_type="PYTHON3",
+    )
+
     if MERGE_DIVIDED_ROADS_ALTERATIVE:
         define_character_field = """def Reclass(TYPEVEG):
             if TYPEVEG == 'rundkjøring':

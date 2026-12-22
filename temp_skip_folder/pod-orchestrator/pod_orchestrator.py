@@ -108,7 +108,7 @@ PIPELINE_CONFIGS: dict[str, tuple[str, str]] = {
 }
 # Feature classes the fan-in Job merges per pipeline.
 FAN_IN_FC_NAMES: dict[str, str] = {
-    "n100_roads": "Road",
+    "n100_roads": "final_output",
     "n100_buildings": "BygningsPunkt,Grunnriss,OmrissLinje,Piktogram,TuristHytte",
 }
 PIPELINE_NAME = os.environ.get("PIPELINE_NAME", "n100_roads")
