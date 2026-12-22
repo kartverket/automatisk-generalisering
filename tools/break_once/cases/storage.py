@@ -1,11 +1,13 @@
-"""Cases for the storage adapters: scheme routing and the row-8 vendor boundary."""
+"""Cases for storage adapters and the row-8 vendor boundary."""
 
 from __future__ import annotations
 
 from ..engine import Case, tests_in
 
 ROUTER = "src/ag/adapters/storage/router.py"
+FAKE_MINIO = "tests/support/fake_minio.py"
 T_ROUTER = "tests/unit/adapters/storage/test_router.py"
+T_S3 = "tests/unit/adapters/storage/test_s3.py"
 T_CONTRACTS = "tests/static/test_import_contracts.py"
 ROW_8 = f"{T_CONTRACTS}::test_contract_is_kept[row-08-vendor-libraries]"
 
@@ -28,6 +30,18 @@ CASES: tuple[Case, ...] = (
         ROUTER,
         (("", "\nimport minio  # probe\n"),),
         (ROW_8,),
+    ),
+    Case(
+        "s3-object-store-protocol",
+        "FakeMinio's upload parameter name disagrees with ObjectStore",
+        FAKE_MINIO,
+        (
+            (
+                "    def fput_object(self, bucket_name: str, object_name: str, file_path: str) -> None:",
+                "    def fput_object(self, bucket: str, object_name: str, file_path: str) -> None:",
+            ),
+        ),
+        tests_in(T_S3, "test_location_is_split_into_bucket_and_key"),
     ),
 )
 
