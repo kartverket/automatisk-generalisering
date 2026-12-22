@@ -77,7 +77,8 @@ class LyrxCompatibilityChecker:
         self.feature_class_or_layer = feature_class_or_layer
         self.dataset = dataset
         self.layer_names = layer_names or []
-        self.layerfile = json.load(open(lyrx_file))
+        with open(lyrx_file, encoding="utf-8") as f:
+            self.layerfile = json.load(f)
         self.selected_layers = self._selects_layers(self.layerfile)
 
     def convert_field_value(
