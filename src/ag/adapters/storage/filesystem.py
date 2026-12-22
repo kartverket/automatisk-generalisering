@@ -58,11 +58,11 @@ def _copy(*, source: str, target: str, method: str) -> None:
             f"nothing is at {source!r}; a transfer needs a file or a directory there.",
             context=ErrorContext(handle=source),
         )
-    _remove(target)
-    parent = os.path.dirname(target)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
     try:
+        _remove(target)
+        parent = os.path.dirname(target)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
         if os.path.isdir(source):
             shutil.copytree(source, target, symlinks=True)
         else:

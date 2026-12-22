@@ -100,7 +100,12 @@ class S3ArchiveClient:
             target = Path(local_path)
             if zipfile.is_zipfile(downloaded):
                 extracted = Path(temporary_directory) / "directory"
-                extracted.mkdir()
+                try:
+                    extracted.mkdir()
+                except OSError as error:
+                    raise _storage_error(
+                        method=method, tool="mkdir", error=error
+                    ) from error
                 self._unpack_archive(
                     filename=str(downloaded),
                     extract_dir=str(extracted),
@@ -175,8 +180,13 @@ class S3ArchiveClient:
             ) from error
 
     def _remove_and_move(self, src: Path, dst: Path, method: str) -> None:
-        _remove_local(dst)
-        dst.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            _remove_local(dst)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            raise _storage_error(
+                method=method, tool="prepare_destination", error=error
+            ) from error
         try:
             shutil.move(src, dst)
         except OSError as error:

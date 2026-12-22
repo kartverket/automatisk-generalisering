@@ -136,3 +136,36 @@ def test_copy_errors_are_reported_as_storage_failures(
     assert caught.value.context.method == method
     assert caught.value.context.tool == "copy"
     assert caught.value.context.tool_messages == (message,)
+
+
+@pytest.mark.parametrize("operation", ["remove_target", "make_parent"])
+def test_local_destination_preparation_errors_are_storage_failures(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    operation: str,
+) -> None:
+    source = tmp_path / "source"
+    source.write_text("data", encoding="utf-8")
+    target = tmp_path / "missing-parent" / "destination"
+    failure = OSError("disk unavailable")
+
+    if operation == "remove_target":
+
+        def fail_remove(_path: str) -> None:
+            raise failure
+
+        monkeypatch.setattr(filesystem, "_remove", fail_remove)
+    else:
+
+        def fail_makedirs(_path: str, **_kwargs: object) -> None:
+            raise failure
+
+        monkeypatch.setattr(filesystem.os, "makedirs", fail_makedirs)
+
+    with pytest.raises(StorageError) as caught:
+        FilesystemArchiveClient().upload(local_path=str(source), location=str(target))
+
+    assert caught.value.__cause__ is failure
+    assert caught.value.context.method == "upload"
+    assert caught.value.context.tool == "copy"
+    assert caught.value.context.tool_messages == ("disk unavailable",)

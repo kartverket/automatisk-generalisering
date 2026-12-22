@@ -231,8 +231,8 @@ CASES: tuple[Case, ...] = (
         FILESYSTEM,
         (
             (
-                "    _remove(target)\n    parent = os.path.dirname(target)\n",
-                "    parent = os.path.dirname(target)\n",
+                "        _remove(target)\n        parent = os.path.dirname(target)\n",
+                "        parent = os.path.dirname(target)\n",
             ),
         ),
         tests_in(T_FILESYSTEM, "test_an_existing_destination_is_replaced_not_merged"),
