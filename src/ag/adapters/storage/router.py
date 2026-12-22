@@ -65,4 +65,8 @@ class StorageRouter:
 
 
 if TYPE_CHECKING:
-    _conformance: type[ArchiveClient] = StorageRouter
+    from ag.adapters.storage.filesystem import FilesystemArchiveClient
+
+    _conformance: ArchiveClient = StorageRouter(
+        filesystem=FilesystemArchiveClient(), s3=FilesystemArchiveClient()
+    )
