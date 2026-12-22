@@ -23,10 +23,10 @@ what the case needs to tell a pre-call index from a position or a renumbering.
 from __future__ import annotations
 
 import os
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Protocol
+from typing import Protocol
 
 import pytest
 
