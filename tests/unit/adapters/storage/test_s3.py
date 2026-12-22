@@ -232,6 +232,66 @@ def test_local_archive_failure_is_translated(
     assert fake_minio.upload_calls == []
 
 
+@pytest.mark.parametrize(
+    ("operation", "expected_tool"),
+    [
+        ("extracted_mkdir", "mkdir"),
+        ("remove_target", "prepare_destination"),
+        ("destination_mkdir", "prepare_destination"),
+    ],
+)
+def test_local_destination_failures_are_translated(
+    archive_client: S3ArchiveClient,
+    fake_minio: FakeMinio,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    operation: str,
+    expected_tool: str,
+) -> None:
+    if operation == "extracted_mkdir":
+        archive = tmp_path / "archive.zip"
+        with zipfile.ZipFile(archive, "w") as zipped:
+            zipped.writestr("table", "table data")
+        fake_minio.objects[("products", "run/object")] = archive.read_bytes()
+    else:
+        fake_minio.objects[("products", "run/object")] = b"data"
+    target = tmp_path / "restore" / "object"
+    failure = OSError("disk unavailable")
+
+    if operation == "remove_target":
+
+        def fail_remove(_path: Path) -> None:
+            raise failure
+
+        monkeypatch.setattr(s3, "_remove_local", fail_remove)
+    else:
+        original_mkdir = Path.mkdir
+
+        def fail_mkdir(
+            path: Path,
+            mode: int = 0o777,
+            parents: bool = False,
+            exist_ok: bool = False,
+        ) -> None:
+            is_extraction = operation == "extracted_mkdir" and path.name == "directory"
+            is_destination = operation == "destination_mkdir" and path == target.parent
+            if is_extraction or is_destination:
+                raise failure
+            original_mkdir(path, mode=mode, parents=parents, exist_ok=exist_ok)
+
+        monkeypatch.setattr(Path, "mkdir", fail_mkdir)
+
+    with pytest.raises(StorageError) as caught:
+        archive_client.download(
+            location="s3://products/run/object", local_path=str(target)
+        )
+
+    assert caught.value.__cause__ is failure
+    assert caught.value.context.method == "download"
+    assert caught.value.context.tool == expected_tool
+    assert caught.value.context.tool_messages == ("disk unavailable",)
+
+
 def test_corrupt_archive_failure_is_reported_as_unpacking(
     archive_client: S3ArchiveClient, fake_minio: FakeMinio, tmp_path: Path
 ) -> None:

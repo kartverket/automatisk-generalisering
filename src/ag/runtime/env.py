@@ -57,6 +57,13 @@ PAYLOAD_ROOT = "AG_PAYLOAD_ROOT"
 RUN_SCRATCH_ROOT = "AG_RUN_SCRATCH_ROOT"
 """`StorageRoots.run_scratch`, which the scratch dump goes under."""
 
+ROOT_VARIABLES: Mapping[str, str] = {
+    "payloads": PAYLOAD_ROOT,
+    "run_scratch": RUN_SCRATCH_ROOT,
+}
+"""Each `StorageRoots` field to the variable it is read from; the one pairing, used by
+`read_settings` and the startup check."""
+
 OBJECT_STORE_ENDPOINT = "AG_OBJECT_STORE_ENDPOINT"
 """`ObjectStoreSettings.endpoint`: the store's host and port, without a scheme."""
 
@@ -121,8 +128,7 @@ def read_settings(overrides: Values | None = None) -> Settings:
         log_level=log_level(values, LOG_LEVEL),
         run_id=require_str(values, RUN_ID),
         roots=StorageRoots(
-            payloads=require_str(values, PAYLOAD_ROOT),
-            run_scratch=require_str(values, RUN_SCRATCH_ROOT),
+            **{root: require_str(values, name) for root, name in ROOT_VARIABLES.items()}
         ),
         object_store=object_store(values),
     )

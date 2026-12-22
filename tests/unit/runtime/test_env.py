@@ -5,11 +5,13 @@ the store's variables are read all or none with no credential in a repr or a mes
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 from itertools import combinations
 
 import pytest
 
+from ag.core.locations import StorageRoots
 from ag.runtime import env
 from ag.runtime.errors import SettingsError
 
@@ -58,6 +60,12 @@ def test_every_field_is_read_through_its_parser() -> None:
     assert settings.roots.payloads == "/payloads"
     assert settings.roots.run_scratch == "/run_scratch"
     assert settings.object_store is None
+
+
+def test_every_storage_root_is_paired_with_a_variable() -> None:
+    assert set(env.ROOT_VARIABLES) == {
+        root.name for root in dataclasses.fields(StorageRoots)
+    }
 
 
 def test_the_store_is_read_when_every_variable_is_set() -> None:
