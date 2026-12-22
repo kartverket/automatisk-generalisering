@@ -95,7 +95,7 @@ class S3ArchiveClient:
                 object_name=object_name,
                 location=location,
                 local_path=str(downloaded),
-                method="download",
+                method=method,
             )
             target = Path(local_path)
             if zipfile.is_zipfile(downloaded):
@@ -110,7 +110,7 @@ class S3ArchiveClient:
                     filename=str(downloaded),
                     extract_dir=str(extracted),
                     format="zip",
-                    method="download",
+                    method=method,
                 )
                 self._remove_and_move(extracted, target, method=method)
             else:
