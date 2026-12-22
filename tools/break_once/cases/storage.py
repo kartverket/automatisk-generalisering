@@ -32,7 +32,7 @@ CASES: tuple[Case, ...] = (
         (ROW_8,),
     ),
     Case(
-        "s3-object-store-protocol",
+        "A3",
         "FakeMinio's upload parameter name disagrees with ObjectStore",
         FAKE_MINIO,
         (
